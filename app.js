@@ -117,12 +117,11 @@ function home(){
   if(over)card('🐟','是一次性的大件？可以从存款出，明天的额度就不会变少。',`<button id="cover">${rm(-b.left)} 从存款出</button>`);else if(b?.tookToday)card('🐟',`今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。`,'<button id="uncover">取消</button>');
   if(box()&&bk.err&&Date.now()-bk.bad>2592e5)card('☁️','自动备份超过 3 天没有成功。','<button data-go="set">去设置看</button>');
   if(S.set.rep!==lm&&S.tx.some(x=>x.d.slice(0,7)===lm))card('📖',`${mName(lm)}的猫猫报告好了。`,`<button data-rep="${lm}">看存了多少</button>`);
-  const yd=new Date();yd.setDate(yd.getDate()-1);const late=yd.getHours()<5?S.tx.filter(x=>x.d===ymd(yd)).sort(byTime):[];
   const used=b?Math.max(0,Math.min(100,(1-b.poolLeft/b.pool)*100)):0;
   $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
   <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
   ${b?`<div class="mon"><div><span>这个月剩</span><b>${rm(Math.max(0,b.poolLeft),0)}</b></div><div><span>今天花了</span><b>${rm(spent)}</b></div><div><span>要存</span><b>${rm(b.save,0)}</b></div><p class="bar" role="img" aria-label="这个月用了 ${Math.round(used)}%"><i style="width:${used}%"></i></p></div>`:''}${own.card}
-  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}${late.length?`<div class="hrow"><h2>昨天的记录</h2><b>${rm(sum(late,x=>x.a))}</b></div><p class="note">半夜说的早午晚餐，会算昨天的。</p><ul class="list">${late.map(row).join('')}</ul>`:''}</div>`;
+  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
 }
 function monthNav(ym,w){const[a,b]=ym.split('-');return`<div class="mnav"><button data-m="-1" data-w="${w}" aria-label="上个月">‹</button><h1>${a}年${+b}月</h1><button data-m="1" data-w="${w}" aria-label="下个月" ${ym>=today().slice(0,7)?'disabled':''}>›</button></div>`}
 function history(){
@@ -378,10 +377,10 @@ function clock(s,now){ // 从句子里拿出日期、时间、哪一餐
     const k=new Date(d);k.setHours(H,M,0,0);t=+k;
   }else{
     const w=MEAL[m],h=now.getHours(),n=per&&!m?{凌晨:[3,0,6],早上:[9,5,12],上午:[10,8,12],中午:[12,11,14],下午:[15,12,18],傍晚:[18,17,20],晚上:[20,18,24],半夜:[0,0,5]}[per]:w;
-    if(!past&&(!n||h>=n[1]&&h<n[2]||n[2]>24&&h<n[2]-24))t=+now;
+    if(!past)t=+now; // 哪一餐只是标签
     else{const k=new Date(d);k.setHours(n?n[0]:12,0,0,0);t=+k;ap=1;if(per&&!m)m=per}
   }
-  if(!past&&now.getHours()<5&&t>+now+18e5){d.setDate(d.getDate()-1);t-=864e5} // 半夜说“晚餐”，是刚过去的那天
+  if(!past&&t>+now)t=+now; // 没说哪一天，就照讲的那一刻记
   return{s,d:ymd(d),t,ap,m};
 }
 const AAn='[2-9两二三四五六七八九]',AAR=new RegExp(`[，,、\\s]*(?:我们|跟朋友|和朋友|一起)*\\s*(?:(?<![\\d.])(${AAn})\\s*(?:个\\s*人?|人)\\s*(?:一起)?\\s*(?:a\\s?a制?|平分|平摊|分摊|share)|(?:a\\s?a制?|平分|平摊|分摊|share)\\s*(${AAn})\\s*(?:个\\s*人?|人)|(?<![a-z])(?:a\\s?a制?|平分|平摊|分摊)(?![a-z]))`,'i');
