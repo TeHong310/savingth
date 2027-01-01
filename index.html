@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><title>猫猫记账</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="记录花费、存款和卡路里的小 app，资料只存在自己的手机里。">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="猫猫记账"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffc845" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#3d2c50" media="(prefers-color-scheme:dark)">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css"></head><body>
+<div id="inst" hidden><p><b>先装到主屏幕，再开始记账</b>在 Safari 按分享按钮，选“加入主屏幕”，以后从猫的图标打开。在这里记的不会带过去。</p><button id="inst-x">知道了</button></div>
+<main>
+<section id="home"></section>
+<section id="history" class="pg" hidden><div id="hnav"></div><input id="hq" type="search" placeholder="搜索全部记录" aria-label="搜索全部记录"><div id="hcat" class="chips scroll"></div><div id="hlist"></div></section>
+<section id="stats" class="pg" hidden></section>
+<section id="eat" class="pg" hidden><div id="e-sum"></div>
+<div id="e-cam"><label class="shot"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 6l-2.500 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3V13a3 3 0 0 0-3-3h-3.500L20 6z" fill="currentColor"/><circle cx="16" cy="18" r="5.500" fill="var(--hot)"/><circle cx="16" cy="18" r="3" fill="currentColor"/></svg>拍食物<input id="e-shot" type="file" accept="image/*" capture="environment"></label><label class="soft pick">从相册选<input id="e-pick" type="file" accept="image/*"></label></div>
+<div id="e-key" class="key" hidden><h2>开通拍照估算，只做一次</h2><p>拍照后由 Google Gemini 的免费额度来看，不用信用卡。</p>
+<ol><li>打开 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>，用 Google 账号登入</li><li>按 Create API key，再复制</li><li>回来贴在这里</li></ol>
+<form id="k-f" novalidate><label for="k-i">API 密钥</label><input id="k-i" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><p id="k-err" class="err" role="alert"></p><button id="k-ok" class="main">测试并保存</button></form>
+<p class="note">密钥只存在这部手机，不会放进备份。照片会送去 Google；用免费额度时，Google 可能拿来改进产品，所以只拍食物，不要拍到人脸或单据。</p></div>
+<div id="e-state" aria-live="polite"></div>
+<form id="e-say"><label for="e-t">没拍到？按键盘麦克风说吃了什么</label><div class="two"><input id="e-t" autocomplete="off" maxlength="200" placeholder="炒粿条一盘，拉茶一杯"><button class="soft">估算</button></div></form>
+<div id="e-today"></div><div id="e-rep"></div><div id="e-month"></div>
+<p class="note">卡路里都是估算，照片看不到的油和糖会有误差。</p><button id="e-off" class="lnk" hidden>换密钥</button></section>
+<section id="set" class="pg" hidden><h1>设置</h1>
+<form id="s-form" novalidate>
+<h2>薪水</h2>
+<label for="s-gross">合同月薪（还没扣 EPF）</label><div class="two"><input id="s-gross" type="number" inputmode="decimal" placeholder="RM"><button type="button" id="s-calc" class="soft">算到手</button></div>
+<label class="ck"><input id="s-lin" type="checkbox">扣 Lindung 24 Jam（0.75%）</label>
+<div id="s-det"></div><p class="note">按 2027 年规定估算，单身、没有其他扣税。发薪后请照薪水单改下面的数目。</p>
+<label for="s-inc">每月到手</label><input id="s-inc" type="number" inputmode="decimal" step="any" placeholder="RM">
+<label for="s-fix">每月固定开支（没有就不用填）</label><input id="s-fix" type="number" inputmode="decimal" step="any" placeholder="例如 电话费、车贷、给家里">
+<p class="note">填在这里的，付钱时不用再记一次。</p>
+<h2>每月想存多少</h2><input id="s-save" type="range" min="0" max="2000" step="50" aria-label="每月想存多少"><div id="s-out"></div>
+<h2>卡路里</h2><label for="s-kcal">每天参考数（可以不填）</label><input id="s-kcal" type="number" inputmode="numeric" placeholder="kcal">
+<p id="s-err" class="err" role="alert"></p><button class="main">保存设定</button></form>
+<h2>备份</h2><p class="note"><span id="s-count"></span> 资料只在这部手机里。删掉图标或换手机之前，先备份。</p>
+<div class="two"><button id="b-save" class="soft">备份</button><button id="b-csv" class="soft">导出 Excel 可开的表</button></div>
+<label class="soft file">从备份加回<input id="b-in" type="file" accept=".json,application/json"></label>
+</section></main>
+<nav aria-label="主菜单"><button data-go="home">今天</button><button data-go="history">记录</button><button id="plus" aria-label="记一笔"><svg viewBox="0 0 48 48"><g fill="currentColor"><path d="M24 23c-7 0-12 6-12 11 0 4 3 6 6 6 2 0 4-1 6-1s4 1 6 1c3 0 6-2 6-6 0-5-5-11-12-11z"/><ellipse cx="10" cy="22" rx="4" ry="5.500"/><ellipse cx="18.500" cy="13.500" rx="4.200" ry="6"/><ellipse cx="29.500" cy="13.500" rx="4.200" ry="6"/><ellipse cx="38" cy="22" rx="4" ry="5.500"/></g></svg></button><button data-go="eat">卡路里</button><button data-go="stats">统计</button></nav>
+<dialog id="say" aria-labelledby="y-h"><form id="y-f" novalidate>
+<div class="top"><button type="button" id="y-x">取消</button><h1 id="y-h">说一句就记</h1><button type="button" id="y-man">自己填</button></div>
+<div class="in"><label for="y-t">按键盘上的麦克风，然后说</label><textarea id="y-t" rows="2" autocomplete="off" placeholder="鸡饭八块半，停车三块"></textarea>
+<ul id="y-out" class="list" aria-live="polite"></ul><button id="y-ok" class="main" hidden>记下</button><button type="button" id="y-fix" class="lnk" hidden>有错，改一下</button>
+<div id="y-often" hidden><h2>常记的，按一下就记下</h2><div id="y-of" class="chips"></div></div></div></form></dialog>
+<dialog id="add" aria-labelledby="f-h"><form id="f" novalidate>
+<div class="top"><button type="button" id="f-x">取消</button><h1 id="f-h">记一笔</h1><button class="ok">保存</button></div>
+<div class="in"><div class="amt"><label for="f-a">RM</label><input id="f-a" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div><p id="f-after" aria-live="polite"></p><p id="f-err" class="err" role="alert"></p>
+<div id="f-c" class="chips" role="group" aria-label="类别"></div>
+<label for="f-n" id="f-nl">买了什么</label><input id="f-n" autocomplete="off" maxlength="60" placeholder="可以不填"><div id="f-s" class="chips scroll"></div>
+<label>怎么付</label><div id="f-p" class="chips" role="group" aria-label="怎么付"></div>
+<label for="f-d">日期</label><input id="f-d" type="date"><button type="button" id="f-del" class="del">删掉这笔</button></div></form></dialog>
+<dialog id="meal" aria-labelledby="m-h"><form id="m-f" novalidate><div class="top"><button type="button" id="m-x">取消</button><h1 id="m-h">改这餐</h1><button class="ok">保存</button></div>
+<div class="in"><label>实际吃了多少</label><div class="chips"><button type="button" data-x="0.5">一半</button><button type="button" data-x="0.75">大半</button><button type="button" data-x="1">全部</button><button type="button" data-x="1.5">一份半</button><button type="button" data-x="2">两份</button></div><label for="m-k">卡路里（kcal）</label><input id="m-k" type="number" inputmode="numeric"><label for="m-n">名称</label><input id="m-n" autocomplete="off" maxlength="60"><p id="m-b" class="note"></p><button type="button" id="m-del" class="del">删掉这餐</button></div></form></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script></body></html>
