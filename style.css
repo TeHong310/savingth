@@ -140,3 +140,4 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 .side.t90{--st:env(safe-area-inset-left);--sb:min(34px,env(safe-area-inset-right))}.side.t90 body,.side.t90 dialog[open]{transform:translateY(100vh) rotate(-90deg)}
 .side.t270{--st:env(safe-area-inset-right);--sb:min(34px,env(safe-area-inset-left))}.side.t270 body,.side.t270 dialog[open]{transform:translateX(100vw) rotate(90deg)}
 .side,.side :not(input[type=range],#plus,#plus *,#toast){touch-action:auto!important}
+.big small{letter-spacing:0;font-size:15px}
