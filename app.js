@@ -64,6 +64,7 @@ let view='home',month=today().slice(0,7),shownDay=today(),hm=month,q='',fc='';
 const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
 const hm2=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const when=x=>[x.m,!x.ap&&x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''].filter(Boolean).join(' ');
+const tipOn=v=>{try{return!localStorage.getItem('meow-tip-'+v)}catch(e){return false}};
 const byTime=(a,b)=>b.d.localeCompare(a.d)||(b.t||0)-(a.t||0);
 
 function home(){
@@ -77,7 +78,7 @@ function home(){
   $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
   ${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<button data-wait="${esc(w.id)}">“${esc(w.s)}”</button>`).join('')}</div>`:''}
   <dl class="facts"><div><dt>今天花了</dt><dd>${rm(spent)}</dd></div><div><dt>这个月剩</dt><dd>${b?rm(Math.max(0,b.poolLeft),0):'未设定'}</dd></div><div><dt>这个月要存</dt><dd>${b?rm(b.save,0):'未设定'}</dd></div></dl>
-  <h2>今天的记录</h2>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}`;
+  <h2>今天的记录</h2>${tx.length?`${tipOn('home')?'<p class="note">记录往右滑，可以改或删。</p>':''}<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}`;
 }
 function monthNav(ym,w){const[a,b]=ym.split('-');return`<div class="mnav"><button data-m="-1" data-w="${w}" aria-label="上个月">‹</button><h1>${a}年${+b}月</h1><button data-m="1" data-w="${w}" aria-label="下个月" ${ym>=today().slice(0,7)?'disabled':''}>›</button></div>`}
 function history(){
@@ -86,7 +87,7 @@ function history(){
   const ql=q.trim().toLowerCase();
   const tx=S.tx.filter(x=>(ql||x.d.slice(0,7)===hm)&&(!fc||x.c===fc)&&(!ql||(x.n+' '+cat(x.c)[1]+' '+(x.p||'')).toLowerCase().includes(ql))).sort(byTime);
   const days={};tx.forEach(x=>(days[x.d]??=[]).push(x));
-  let tip=1;try{tip=!localStorage.getItem('meow-tip')}catch(e){}
+  const tip=tipOn('history');
   $('hlist').innerHTML=(tip&&tx.length?'<p class="note">记录往右滑，可以改或删。</p>':'')+(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a,x=>x.a))}</span></h3><ul class="list">${a.map(row).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
 }
 function bars(arr,ym,f,col,line,unit){
@@ -135,33 +136,50 @@ function settings(){boxUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-li
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
 function render(){show();VIEWS[view]()}
-function go(v,ready){const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;ready?show():render();scrollTo(0,0);if(!ready&&a!==b){const e=$(v),c=v==='set'||b>a?'from-r':'from-l';e.classList.add(c);setTimeout(()=>e.classList.remove(c),260)}}
+function go(v){settle?.();const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;$(v).classList.remove('calm');render();scrollTo(0,0);if(a!==b){const e=$(v),c=v==='set'||b>a?'from-r':'from-l';e.classList.add(c);setTimeout(()=>e.classList.remove(c),260)}}
 
 /* ---- 手势：左右滑换页；记录往右滑出现改和删 ---- */
 let openRow=null;
 function closeRow(){if(!openRow)return;const li=openRow,b=li.querySelector('.row');openRow=null;b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>li!==openRow&&li.querySelector('.acts')?.remove(),190)}
 function acts(li){if(li.querySelector('.acts'))return;const b=li.querySelector('.row'),d=document.createElement('div');d.className='acts';const k=b.dataset.edit?'tx':'meal',id=b.dataset.edit||b.dataset.meal;[['改','edit'],['删','del']].forEach(([t,c])=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=e=>{e.stopPropagation();closeRow();const o=(k==='tx'?S.tx:S.meals).find(y=>y.id===id);if(!o)return;if(c==='del')kill(k,o);else k==='tx'?openAdd(o):openMeal(o)};d.append(x)});li.prepend(d)}
 function kill(k,o){const f=k==='tx'?'tx':'meals';S[f]=S[f].filter(y=>y.id!==o.id);save();render();toast('删掉了',()=>{S[f].push(o);save();render()})}
-document.querySelector('main').addEventListener('touchstart',e=>{
-  if(e.touches.length>1||e.target.closest('input,textarea,.chips.scroll,#talk'))return;
-  const T=e.target,x0=e.touches[0].clientX,y0=e.touches[0].clientY,t0=Date.now(),main=document.querySelector('main'),W=main.clientWidth,cur=$(view),btn=T.closest('.acts')||x0<32?null:T.closest('main .row'),li=btn?.closest('li'),was=li&&li===openRow;
-  let mode='',dx=0,nx=null,side=0;
-  if(openRow&&!was&&!T.closest('.acts')){closeRow()}
+let settle=null;
+document.addEventListener('touchmove',()=>{},{passive:false}); // 固定留一个，浏览器才不会抢走横向滑动
+document.addEventListener('touchstart',e=>{
+  const T=e.target;
+  if(e.touches.length>1||rec||!T.closest||T.closest('nav,dialog,#talk,#toast,#inst,input[type=range]')||T===document.activeElement&&T.matches('input,textarea'))return;
+  settle?.(); // 上一次还没滑完就先落定，不用等
+  let x0=e.touches[0].clientX,y0=e.touches[0].clientY;
+  const main=document.querySelector('main'),W=main.clientWidth,cur=$(view),chips=T.closest('.chips.scroll');
   const near=d=>{const i=TABS.indexOf(view);return view==='set'?(d<0?'home':null):TABS[i+d]||null};
-  const place=()=>{const d=dx<0?1:-1,v=near(d);if(side!==d){nx?.classList.remove('peek');if(nx)nx.hidden=true;side=d;nx=v?$(v):null;if(nx){VIEWS[v]();nx.hidden=false;nx.classList.add('peek');nx.style.left=main.getBoundingClientRect().left+'px';nx.style.width=W+'px'}}
-    const m=nx?dx:dx*.25;cur.style.transform=`translateX(${m}px)`;if(nx)nx.style.transform=`translateX(${m+side*W}px)`};
-  const move=e=>{
-    const c=e.touches[0];dx=c.clientX-x0;const dy=c.clientY-y0;
-    if(!mode){if(Math.hypot(dx,dy)<9)return;if(Math.abs(dx)<Math.abs(dy)*1.3){off();return}mode=li&&(dx>0||was)?'row':'page';if(mode==='row'){acts(li);btn.style.transition='none'}else{closeRow();cur.classList.add('drag')}}
-    if(e.cancelable)e.preventDefault();
-    if(mode==='row'){const m=Math.max(0,(was?144:0)+dx);btn.style.transform=`translateX(${m>144?144+(m-144)*.2:m}px)`}else place()};
+  const btn=T.closest('.acts')||x0<28&&near(-1)?null:T.closest('main .row'),li=btn?.closest('li'),was=li&&li===openRow;
+  let mode='',dx=0,nx=null,side=0,raf=0,pts=[];
+  if(openRow&&!was&&!T.closest('.acts'))closeRow();
+  const draw=()=>{raf=0;
+    if(mode==='row'){const m=Math.max(0,(was?144:0)+dx);btn.style.transform=`translate3d(${m>144?144+(m-144)*.2:m}px,0,0)`;return}
+    const d=dx<0?1:-1;
+    if(side!==d){if(nx){nx.hidden=true;nx.classList.remove('peek');nx.style.cssText=''}side=d;const v=near(d);nx=v?$(v):null;if(nx){VIEWS[v]();nx.classList.add('peek','calm');nx.style.left=main.getBoundingClientRect().left+'px';nx.style.width=W+'px';nx.hidden=false}}
+    const m=nx?dx:dx*.25;cur.style.transform=`translate3d(${m}px,0,0)`;if(nx)nx.style.transform=`translate3d(${m+side*W}px,0,0)`};
   const off=()=>{T.removeEventListener('touchmove',move);T.removeEventListener('touchend',end);T.removeEventListener('touchcancel',end)};
-  const end=e=>{off();
-    if(mode==='row'){const o=(was?144:0)+dx>60;btn.style.transition='transform .18s';if(o){openRow=li;btn.style.transform='translateX(144px)';try{localStorage.setItem('meow-tip','1')}catch(_){}}else{openRow=li;closeRow()}return}
-    if(mode!=='page'){if(was&&e.type==='touchend'){e.preventDefault();closeRow()}return}
-    const fast=Math.abs(dx)/(Date.now()-t0)>.45&&Math.abs(dx)>30,ok=nx&&e.type==='touchend'&&(fast||Math.abs(dx)>W*.3),to=nx?.id,n=nx;
-    [cur,n].forEach(x=>x&&(x.style.transition='transform .22s ease-out'));cur.style.transform=ok?`translateX(${-side*W}px)`:'';if(n)n.style.transform=ok?'translateX(0)':`translateX(${side*W}px)`;
-    setTimeout(()=>{[cur,n].forEach(x=>{if(x){x.style.transition=x.style.transform=x.style.left=x.style.width='';x.classList.remove('peek','drag')}});if(ok)go(to,true);else show()},230)};
+  const move=e=>{
+    const c=e.touches[0],ax=c.clientX-x0,ay=c.clientY-y0;
+    if(!mode){
+      if(Math.hypot(ax,ay)<7)return;
+      if(Math.abs(ax)<Math.abs(ay)*1.1||!e.cancelable){off();return}
+      if(chips&&(ax<0?chips.scrollLeft<chips.scrollWidth-chips.clientWidth-1:chips.scrollLeft>0)){off();return}
+      mode=li&&(ax>0||was)?'row':'page';x0=c.clientX;
+      if(mode==='row'){acts(li);btn.style.transition='none'}else{closeRow();cur.classList.add('drag')}
+    }
+    e.preventDefault();dx=c.clientX-x0;pts.push([e.timeStamp,c.clientX]);if(pts.length>6)pts.shift();if(!raf)raf=requestAnimationFrame(draw)};
+  const end=e=>{off();if(raf){cancelAnimationFrame(raf);draw()}
+    const ok0=e.type==='touchend',last=pts.at(-1),first=pts.find(p=>last[0]-p[0]<100),sp=last&&last!==first&&e.timeStamp-last[0]<80?(last[1]-first[1])/(last[0]-first[0]):0;
+    if(mode==='row'){const o=ok0&&(sp>.3||(was?144:0)+dx>55&&sp>-.3);btn.style.transition='transform .2s cubic-bezier(.2,.8,.3,1)';openRow=li;if(o){btn.style.transform='translate3d(144px,0,0)';try{localStorage.setItem('meow-tip-'+view,'1')}catch(_){}}else closeRow();return}
+    if(mode!=='page'){if(was&&ok0){e.preventDefault();closeRow()}return}
+    const go2=nx&&ok0&&(Math.abs(sp)>.25?Math.sign(sp)===-side:Math.abs(dx)>W*.35),n=nx,to=n?.id,rest=go2?W-Math.abs(dx):Math.abs(dx),ms=Math.round(Math.max(120,Math.min(300,rest/Math.max(Math.abs(sp),1.1))));
+    [cur,n].forEach(x=>x&&(x.style.transition=`transform ${ms}ms cubic-bezier(.2,.75,.3,1)`));
+    cur.style.transform=go2?`translate3d(${-side*W}px,0,0)`:'translate3d(0,0,0)';if(n)n.style.transform=go2?'translate3d(0,0,0)':`translate3d(${side*W}px,0,0)`;
+    const t=setTimeout(()=>settle?.(),ms+20);
+    settle=()=>{clearTimeout(t);settle=null;if(go2)view=to;show();if(go2)scrollTo(0,0);[cur,n].forEach(x=>{if(x){x.style.cssText='';x.classList.remove('peek','drag')}})}};
   T.addEventListener('touchmove',move,{passive:false});T.addEventListener('touchend',end);T.addEventListener('touchcancel',end);
 },{passive:true});
 document.addEventListener('scroll',()=>openRow&&closeRow(),{passive:true});

@@ -75,3 +75,7 @@ main .list li{position:relative;overflow:hidden}main .row{position:relative;back
 @media(prefers-reduced-motion:reduce){.up,.wag,.bk,.from-r,.from-l{animation:none!important}}
 .wk{background:var(--field);border-radius:22px;padding:6px 6px 4px}.wk text,.wk .on{fill:var(--ink)}.wk .wd{opacity:.8}.wk .on{opacity:1;text-decoration:underline;text-underline-offset:4px}
 html{overflow-x:clip}
+main{touch-action:pan-y;padding-bottom:0}html,body{touch-action:pan-y}.chips.scroll{touch-action:pan-x pan-y}dialog{touch-action:auto}input[type=range]{touch-action:none}
+main>section{min-height:100vh;padding-bottom:calc(104px + env(safe-area-inset-bottom))}#home>.note{margin-inline:20px}
+.peek,.drag{will-change:transform;contain:layout paint}.drag{contain:none}.peek *,.drag *{animation-play-state:paused!important}.calm .up{animation:none}
+.peek{box-shadow:0 0 24px #0003}
