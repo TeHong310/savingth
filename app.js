@@ -349,8 +349,8 @@ function foodOf(n){
   return c&&FOODS.find(f=>f.n===c[1]);
 }
 const trimName=s=>{let p;s=s.replace(/[\s:：!！?？~]+/g,' ').trim();s=s.replace(/^(做|坐|搭|叫)\s*(?=grab|巴士|火车|的士)/i,'');do{p=s;s=s.replace(/^(hey siri|帮我们|帮我|请|麻烦|记录一下|记录|记一下|记下|记账|登记|一下|我们|我|点了|刚刚|刚才|然后|还有|再|和|跟|又|买了|买|吃了|吃|喝了|喝|花了|付了|用了|用|一共|总共|给了|是|了|的)\s*/,'').replace(/\s*(帮我记录|记录|一共|总共|合共|加起来|花了|付了|用了|给了|要|是|用|花|了|共|去了)$/,'').trim()}while(p!==s&&s);return s};
-// 午餐 12 到 1 点，晚餐最迟 8 到 9 点
-const mealAt=t=>{const d=new Date(t),h=d.getHours()+d.getMinutes()/60;return h>=5&&h<11?'早餐':h>=11.5&&h<14?'午餐':h>=17.5&&h<21.5?'晚餐':''};
+// 没说哪一餐时照时间：早餐 6 点起，午餐 11 点起，晚餐下午 5 点起到半夜 6 点前
+const mealAt=t=>{const h=new Date(t).getHours();return h>=6&&h<11?'早餐':h>=11&&h<17?'午餐':'晚餐'};
 const AUTO=['早餐','午餐','晚餐'],tagMeal=x=>{if(x.c==='food'&&!x.m&&!x.ap&&x.t){const m=mealAt(x.t);if(m&&m!==x.n)x.m=m}return x};
 const MEAL={早餐:[8,5,11],午餐:[12,11,15],下午茶:[16,14,18],晚餐:[20,17,22],宵夜:[22,21,28]};
 function clock(s,now){ // 从句子里拿出日期、时间、哪一餐
@@ -893,7 +893,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();if
 const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!alone&&/iPhone|iPad/.test(navigator.userAgent))$('inst').hidden=false;
 $('inst-x').onclick=()=>$('inst').hidden=true;
-render();pull();addEventListener('online',()=>pull());addEventListener('focus',()=>pull(false,true));
+S.tx.forEach(tagMeal);render();pull();addEventListener('online',()=>pull());addEventListener('focus',()=>pull(false,true));
 setInterval(()=>{if(!document.hidden&&!rec&&!document.querySelector('dialog[open]')&&!openRow)pull(false,true)},15000);
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){
