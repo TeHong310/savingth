@@ -79,3 +79,5 @@ main{touch-action:pan-y;padding-bottom:0}html,body{touch-action:pan-y}.chips.scr
 main>section{min-height:100vh;padding-bottom:calc(104px + env(safe-area-inset-bottom))}#home>.note{margin-inline:20px}
 .peek,.drag{will-change:transform;contain:layout paint}.drag{contain:none}.peek *,.drag *{animation-play-state:paused!important}.calm .up{animation:none}
 .peek{box-shadow:0 0 24px #0003}
+.hrow{display:flex;justify-content:space-between;align-items:center;margin:26px 20px 6px;gap:12px}.hrow h2{margin:0}.pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.hrow .pick{min-height:44px;border-radius:22px}.bl{margin-top:16px;flex-wrap:wrap}.bl .pick{border-radius:22px;justify-content:center;flex:1 1 auto}.pick:focus-within{outline:3px solid var(--hot)}
+.rc,.scan .mc{display:none}.scan .rc{display:block}
