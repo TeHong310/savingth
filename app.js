@@ -201,14 +201,26 @@ function plan(){
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
 function lookUI(){document.querySelectorAll('[data-look]').forEach(b=>b.tagName==='BUTTON'&&b.setAttribute('aria-pressed',b.dataset.look===(S.set.look||'time')))}
-function sndUI(){document.querySelectorAll('button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.snd===(S.set.snd||'on')));document.querySelectorAll('button[data-mic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mic===(S.set.mic||'keep')));document.querySelectorAll('button[data-cat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cat===(S.set.cat||'mid')))}
+function sndUI(){document.querySelectorAll('button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.snd===(S.set.snd||'on')));document.querySelectorAll('button[data-turn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.turn===(S.set.turn||'fix')));document.querySelectorAll('button[data-mic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mic===(S.set.mic||'keep')));document.querySelectorAll('button[data-cat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cat===(S.set.cat||'mid')))}
 function settings(){boxUI();bkUI();lookUI();sndUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
 function render(){show();VIEWS[view]()}
-function go(v){settle?.();const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;$(v).classList.remove('calm');render();scrollTo(0,0);if(a!==b){const e=$(v),c=v==='set'||b>a?'from-r':'from-l';e.classList.add(c);setTimeout(()=>e.classList.remove(c),260)}}
+function go(v){settle?.();const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;$(v).classList.remove('calm');render();toY(0);if(a!==b){const e=$(v),c=v==='set'||b>a?'from-r':'from-l';e.classList.add(c);setTimeout(()=>e.classList.remove(c),260)}}
 
 /* ---- 手势：左右滑换页；记录往左拉出现改和删 ---- */
+/* 手机转横：把画面转回直的。打字时先跟着转，键盘才对得上 */
+let side=0;
+const MAIN=document.querySelector('main'),atY=()=>side?MAIN.scrollTop:scrollY,toY=y=>side?MAIN.scrollTop=y:scrollTo(0,y);
+const P=t=>side===90?{x:innerHeight-t.clientY,y:t.clientX}:side===270?{x:t.clientY,y:innerWidth-t.clientX}:{x:t.clientX,y:t.clientY};
+const wide=matchMedia('(orientation:landscape)');
+function turn(){
+  const a=document.activeElement,typing=a&&a.matches('textarea,input:not([type=range],[type=checkbox],[type=file],[type=date],[type=time])'),o=window.orientation;
+  const n=navigator.standalone&&Math.min(screen.width,screen.height)<600&&wide.matches&&!typing&&S.set.turn!=='free'?(o===-90||o===270?270:90):0;
+  if(n===side)return;const y=atY();settle?.();side=n;const c=document.documentElement.classList;c.toggle('side',!!n);c.toggle('t90',n===90);c.toggle('t270',n===270);toY(y);
+}
+wide.addEventListener('change',turn);['orientationchange','resize'].forEach(e=>addEventListener(e,turn));
+document.addEventListener('focusin',turn);document.addEventListener('focusout',()=>setTimeout(turn,200));
 let openRow=null;
 function closeRow(){if(!openRow)return;const li=openRow,b=li.querySelector('.row');openRow=null;b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>li!==openRow&&li.querySelector('.acts')?.remove(),190)}
 function acts(li){if(li.querySelector('.acts'))return;const b=li.querySelector('.row'),d=document.createElement('div');d.className='acts';const k=b.dataset.edit?'tx':'meal',id=b.dataset.edit||b.dataset.meal;[...(k==='tx'?[['AA','aab']]:[]),['改','edit'],['删','del']].forEach(([t,c])=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=e=>{e.stopPropagation();closeRow();const o=(k==='tx'?S.tx:S.meals).find(y=>y.id===id);if(!o)return;if(c==='del')kill(k,o);else if(c==='aab')openAA(o);else k==='tx'?openAdd(o):openMeal(o)};d.append(x)});li.prepend(d)}
@@ -219,46 +231,48 @@ document.addEventListener('touchstart',e=>{
   const T=e.target;
   if(e.touches.length>1||rec||!T.closest||T.closest('nav,dialog,#talk,#toast,#inst,input[type=range]')||T===document.activeElement&&T.matches('input,textarea'))return;
   settle?.(); // 上一次还没滑完就先落定，不用等
-  let x0=e.touches[0].clientX,y0=e.touches[0].clientY;
+  let{x:x0,y:y0}=P(e.touches[0]);
   const main=document.querySelector('main'),W=main.clientWidth,cur=$(view),chips=T.closest('.chips.scroll');
   const near=d=>{const i=TABS.indexOf(view);return view==='set'?(d<0?'home':null):TABS[i+d]||null};
   const btn=T.closest('.acts')||x0>W-28&&near(1)?null:T.closest('main .row'),li=btn?.closest('li'),was=li&&li===openRow,aw=btn?.dataset.edit?216:144;
-  let mode='',dx=0,nx=null,side=0,raf=0,pts=[];
+  let mode='',dx=0,nx=null,sd=0,raf=0,pts=[];
   if(openRow&&!was&&!T.closest('.acts'))closeRow();
   const draw=()=>{raf=0;
     if(mode==='row'){const m=Math.max(0,(was?aw:0)-dx);btn.style.transform=`translate3d(${-(m>aw?aw+(m-aw)*.2:m)}px,0,0)`;return}
+    if(side){cur.style.transform=`translate3d(${dx*.4}px,0,0)`;return}
     const d=dx<0?1:-1;
-    if(side!==d){if(nx){nx.hidden=true;nx.classList.remove('peek');nx.style.cssText=''}side=d;const v=near(d);nx=v?$(v):null;if(nx){VIEWS[v]();nx.classList.add('peek','calm');nx.style.left=main.getBoundingClientRect().left+'px';nx.style.width=W+'px';nx.hidden=false}}
-    const m=nx?dx:dx*.25;cur.style.transform=`translate3d(${m}px,0,0)`;if(nx)nx.style.transform=`translate3d(${m+side*W}px,0,0)`};
+    if(sd!==d){if(nx){nx.hidden=true;nx.classList.remove('peek');nx.style.cssText=''}sd=d;const v=near(d);nx=v?$(v):null;if(nx){VIEWS[v]();nx.classList.add('peek','calm');nx.style.left=main.getBoundingClientRect().left+'px';nx.style.width=W+'px';nx.hidden=false}}
+    const m=nx?dx:dx*.25;cur.style.transform=`translate3d(${m}px,0,0)`;if(nx)nx.style.transform=`translate3d(${m+sd*W}px,0,0)`};
   const off=()=>{T.removeEventListener('touchmove',move);T.removeEventListener('touchend',end);T.removeEventListener('touchcancel',end)};
   const move=e=>{
-    const c=e.touches[0],ax=c.clientX-x0,ay=c.clientY-y0;
+    const c=P(e.touches[0]),ax=c.x-x0,ay=c.y-y0;
     if(!mode){
       if(Math.hypot(ax,ay)<7)return;
       if(Math.abs(ax)<Math.abs(ay)*1.1||!e.cancelable){off();return}
       if(chips&&(ax<0?chips.scrollLeft<chips.scrollWidth-chips.clientWidth-1:chips.scrollLeft>0)){off();return}
-      mode=li&&(ax<0||was)?'row':'page';x0=c.clientX;
+      mode=li&&(ax<0||was)?'row':'page';x0=c.x;
       if(mode==='row'){acts(li);btn.style.transition='none'}else{closeRow();cur.classList.add('drag')}
     }
-    e.preventDefault();dx=c.clientX-x0;pts.push([e.timeStamp,c.clientX]);if(pts.length>6)pts.shift();if(!raf)raf=requestAnimationFrame(draw)};
+    e.preventDefault();dx=c.x-x0;pts.push([e.timeStamp,c.x]);if(pts.length>6)pts.shift();if(!raf)raf=requestAnimationFrame(draw)};
   const end=e=>{off();if(raf){cancelAnimationFrame(raf);draw()}
     const ok0=e.type==='touchend',last=pts.at(-1),first=pts.find(p=>last[0]-p[0]<100),sp=last&&last!==first&&e.timeStamp-last[0]<80?(last[1]-first[1])/(last[0]-first[0]):0;
     if(mode==='row'){const o=ok0&&(sp<-.3||(was?aw:0)-dx>55&&sp<.3);btn.style.transition='transform .2s cubic-bezier(.2,.8,.3,1)';openRow=li;if(o){btn.style.transform=`translate3d(-${aw}px,0,0)`;try{localStorage.setItem('meow-tip-left-'+view,'1')}catch(_){}}else closeRow();return}
+    if(mode==='page'&&side){cur.classList.remove('drag');cur.style.cssText='';const v=near(dx<0?1:-1);if(ok0&&v&&Math.abs(dx)>70)go(v);return}
     if(mode!=='page'){if(was&&ok0){e.preventDefault();closeRow()}return}
-    const go2=nx&&ok0&&(Math.abs(sp)>.25?Math.sign(sp)===-side:Math.abs(dx)>W*.35),n=nx,to=n?.id,rest=go2?W-Math.abs(dx):Math.abs(dx),ms=Math.round(Math.max(120,Math.min(300,rest/Math.max(Math.abs(sp),1.1))));
+    const go2=nx&&ok0&&(Math.abs(sp)>.25?Math.sign(sp)===-sd:Math.abs(dx)>W*.35),n=nx,to=n?.id,rest=go2?W-Math.abs(dx):Math.abs(dx),ms=Math.round(Math.max(120,Math.min(300,rest/Math.max(Math.abs(sp),1.1))));
     [cur,n].forEach(x=>x&&(x.style.transition=`transform ${ms}ms cubic-bezier(.2,.75,.3,1)`));
-    cur.style.transform=go2?`translate3d(${-side*W}px,0,0)`:'translate3d(0,0,0)';if(n)n.style.transform=go2?'translate3d(0,0,0)':`translate3d(${side*W}px,0,0)`;
+    cur.style.transform=go2?`translate3d(${-sd*W}px,0,0)`:'translate3d(0,0,0)';if(n)n.style.transform=go2?'translate3d(0,0,0)':`translate3d(${sd*W}px,0,0)`;
     const t=setTimeout(()=>settle?.(),ms+20);
-    settle=()=>{clearTimeout(t);settle=null;if(go2)view=to;show();if(go2)scrollTo(0,0);[cur,n].forEach(x=>{if(x){x.style.cssText='';x.classList.remove('peek','drag')}})}};
+    settle=()=>{clearTimeout(t);settle=null;if(go2)view=to;show();if(go2)toY(0);[cur,n].forEach(x=>{if(x){x.style.cssText='';x.classList.remove('peek','drag')}})}};
   T.addEventListener('touchmove',move,{passive:false});T.addEventListener('touchend',end);T.addEventListener('touchcancel',end);
 },{passive:true});
-document.addEventListener('scroll',()=>openRow&&closeRow(),{passive:true});
+document.addEventListener('scroll',()=>openRow&&closeRow(),{passive:true,capture:true});
 
 /* ---- 提示 ---- */
 let toastEnd=0;
 function untoast(){const e=$('toast');clearTimeout(tt);if(e.hidden)return;e.classList.add('bye');tt=setTimeout(()=>{e.hidden=true;e.classList.remove('bye');e.style.transform=''},160)}
 $('toast').addEventListener('click',e=>{if(!e.target.closest('button'))untoast()});
-{let x=0,y=0;const t=$('toast');t.addEventListener('touchstart',e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});t.addEventListener('touchmove',e=>{const a=e.touches[0].clientX-x,b=e.touches[0].clientY-y;if(e.cancelable)e.preventDefault();t.style.transform=`translate(${a}px,${Math.max(0,b)}px)`;if(Math.hypot(a,Math.max(0,b))>50)untoast()},{passive:false});t.addEventListener('touchend',()=>{if(!t.classList.contains('bye'))t.style.transform=''})}
+{let x=0,y=0;const t=$('toast');t.addEventListener('touchstart',e=>{({x,y}=P(e.touches[0]))},{passive:true});t.addEventListener('touchmove',e=>{const c=P(e.touches[0]),a=c.x-x,b=c.y-y;if(e.cancelable)e.preventDefault();t.style.transform=`translate(${a}px,${Math.max(0,b)}px)`;if(Math.hypot(a,Math.max(0,b))>50)untoast()},{passive:false});t.addEventListener('touchend',()=>{if(!t.classList.contains('bye'))t.style.transform=''})}
 /* ---- 音效：CC0 音效库和真猫录音，来源写在 CREDITS.txt。跟随 iPhone 静音键，不打断正在放的歌 ---- */
 const SF=['meow1','meow2','meow3','meow4','s-coin','s-money','s-pop','s-back','s-yum','s-win','s-party','s-oh','s-ok'],CLIP={};let mewN=0;
 const SND={
@@ -606,9 +620,9 @@ async function heardIt(r){
 }
 {
   const b=$('plus');let t=0,long=false,y0=0;
-  const up=e=>{clearTimeout(t);if(!long||!rec)return;rec.held=false;if(rec.m)talkStop(y0-e.clientY>90);else talkUI('准备中…','允许麦克风后，直接说')};
-  b.addEventListener('pointerdown',e=>{if(e.button)return;long=false;y0=e.clientY;try{b.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(t);t=setTimeout(()=>{long=true;talkStart()},280)});
-  b.addEventListener('pointermove',e=>{if(long&&rec?.m&&rec.held)$('t-s').textContent=y0-e.clientY>90?'放开就取消':'放开就记下，往上滑取消'});
+  const up=e=>{clearTimeout(t);if(!long||!rec)return;rec.held=false;if(rec.m)talkStop(y0-P(e).y>90);else talkUI('准备中…','允许麦克风后，直接说')};
+  b.addEventListener('pointerdown',e=>{if(e.button)return;long=false;y0=P(e).y;try{b.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(t);t=setTimeout(()=>{long=true;talkStart()},280)});
+  b.addEventListener('pointermove',e=>{if(long&&rec?.m&&rec.held)$('t-s').textContent=y0-P(e).y>90?'放开就取消':'放开就记下，往上滑取消'});
   b.addEventListener('pointerup',up);
   b.addEventListener('pointercancel',()=>{clearTimeout(t);if(long&&rec){rec.held=false;if(rec.m)talkUI('在听…','说完点一下')}});
   b.addEventListener('contextmenu',e=>e.preventDefault());
@@ -844,13 +858,14 @@ function clean(j){
 
 /* ---- 事件 ---- */
 document.addEventListener('click',e=>{
-  const dy=e.target.closest?.('[data-day]');if(dy){pick=dy.dataset.day;const y=scrollY;stats();document.querySelector('.wk').classList.add('still');scrollTo(0,y);return}
+  const dy=e.target.closest?.('[data-day]');if(dy){pick=dy.dataset.day;const y=atY();stats();document.querySelector('.wk').classList.add('still');toY(y);return}
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.go)go(D.go);
   else if(D.rep)report(D.rep);
   else if(D.cat){S.set.cat=D.cat;save();sndUI();snd('meow')}
   else if(D.snd){S.set.snd=D.snd;save();sndUI();wake();snd('meow')}
   else if(D.mic){S.set.mic=D.mic;if(D.mic==='ask')micOff();save();sndUI()}
+  else if(D.turn){S.set.turn=D.turn;save();sndUI();turn()}
   else if(D.look){S.set.look=D.look;save();dress();lookUI()}
   else if(D.an){aaN=+D.an;$('a-me').value=r2(full(aaX)/aaN).toFixed(2);$('a-err').textContent='';aaUI()}
   else if(D.oa)$('o-a').value=(+D.oa).toFixed(2);
@@ -900,7 +915,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();if
 const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!alone&&/iPhone|iPad/.test(navigator.userAgent))$('inst').hidden=false;
 $('inst-x').onclick=()=>$('inst').hidden=true;
-if(!S.set.cf){S.set.cf=1;S.tx=S.tx.map(x=>x.c==='other'&&!x.s&&x.n&&KEYS.find(k=>k[1].test(x.n))?.[0]==='food'?{...x,c:'food'}:x);save()}S.tx.forEach(tagMeal);render();pull();addEventListener('online',()=>pull());addEventListener('focus',()=>pull(false,true));
+if(!S.set.cf){S.set.cf=1;S.tx=S.tx.map(x=>x.c==='other'&&!x.s&&x.n&&KEYS.find(k=>k[1].test(x.n))?.[0]==='food'?{...x,c:'food'}:x);save()}S.tx.forEach(tagMeal);turn();render();pull();addEventListener('online',()=>pull());addEventListener('focus',()=>pull(false,true));
 setInterval(()=>{if(!document.hidden&&!rec&&!document.querySelector('dialog[open]')&&!openRow)pull(false,true)},15000);
 navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){
