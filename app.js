@@ -501,7 +501,9 @@ function manual(x){if($('say').open)$('say').close();openAdd();if(!x)return;c0=x
 const KK='meow-gemini-key',API='https://generativelanguage.googleapis.com/v1beta/';
 let em=today().slice(0,7),busy='',photo=null,eatErr='',mealEd=null,mk=0;
 const key=()=>{try{return localStorage.getItem(KK)||''}catch(e){return''}};
-const mealRow=x=>`<li><button class="row" data-meal="${esc(x.id)}"><span><b>${esc(x.n)}</b>${x.b?`<small>${esc(x.b)}</small>`:''}</span><strong>${Math.round(x.k).toLocaleString()} kcal</strong></button></li>`;
+const whichMeal=x=>x.m||mealAt(x.t||Date.now()),kc=n=>Math.round(n).toLocaleString();
+const mealRow=x=>`<li><button class="row" data-meal="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>${x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''}${x.b?' '+esc(x.b):''}</small></span><strong>${Math.round(x.k).toLocaleString()} kcal</strong></button></li>`;
+const byMeal=(a,all)=>AUTO.map(m=>{const l=a.filter(x=>whichMeal(x)===m);return l.length||all?`<div class="mp"><h3><span>${m}</span><span>${l.length?kc(sum(l,x=>x.k))+' kcal':'还没记'}</span></h3>${l.length?`<ul class="list">${l.map(mealRow).join('')}</ul>`:''}</div>`:''}).join('');
 function eat(){
   const t=today(),a=S.meals.filter(x=>x.d===t).sort(byTime),g=S.set.kcal;
   $('e-sum').innerHTML=`<h1>今天吃了</h1><p class="big">${Math.round(sum(a,x=>x.k)).toLocaleString()} <small>${g?'/ '+g.toLocaleString()+' ':''}kcal</small></p>`;
@@ -509,11 +511,11 @@ function eat(){
   $('e-state').innerHTML=busy?`<p class="busy">${busy}</p>`:eatErr?`<p class="err">${esc(eatErr)}</p>${photo&&key()?'<button id="e-retry" class="soft">再试一次</button>':''}`:'';
   if($('e-retry'))$('e-retry').onclick=()=>look();
   document.querySelectorAll('#e-cam input').forEach(i=>i.disabled=!!busy);
-  $('e-today').innerHTML=a.length?`<h2>今天</h2><ul class="list">${a.map(mealRow).join('')}</ul>`:'';
+  $('e-today').innerHTML=`<h2>今天</h2>${byMeal(a,true)}`;
   const c=new Map();S.meals.slice().sort(byTime).forEach(x=>{const o=c.get(x.n)||{x,n:0};o.n++;c.set(x.n,o)});const rep=[...c.values()].filter(o=>o.n>1).sort((p,q)=>q.n-p.n).slice(0,6);
   $('e-rep').innerHTML=rep.length?`<h2>常吃的，按一下就记下</h2><div class="chips">${rep.map(o=>`<button data-again="${esc(o.x.id)}">${esc(o.x.n)} <b>${Math.round(o.x.k)}</b></button>`).join('')}</div>`:'';
   const ms=S.meals.filter(x=>x.d.slice(0,7)===em),days={};ms.slice().sort(byTime).forEach(x=>(days[x.d]??=[]).push(x));const ds=Object.entries(days),avg=ds.length?sum(ms,x=>x.k)/ds.length:0;
-  $('e-month').innerHTML=S.meals.length?`<div class="gap"></div>${monthNav(em,'e').replace(/h1/g,'h2')}${avg?`${bars(S.meals,em,x=>x.k,'#f08a24',g||0,x=>Math.round(x).toLocaleString()+' kcal')}<p class="note">有记录的 ${ds.length} 天，平均每天 ${Math.round(avg).toLocaleString()} kcal。</p>`:'<p class="empty">这个月没有记录。</p>'}${ds.filter(x=>x[0]!==t).map(([d,l])=>`<section class="day"><h3><span>${dayName(d)}</span><span>${Math.round(sum(l,x=>x.k)).toLocaleString()} kcal</span></h3><ul class="list">${l.map(mealRow).join('')}</ul></section>`).join('')}`:'';
+  $('e-month').innerHTML=S.meals.length?`<div class="gap"></div>${monthNav(em,'e').replace(/h1/g,'h2')}${avg?`${bars(S.meals,em,x=>x.k,'#f08a24',g||0,x=>Math.round(x).toLocaleString()+' kcal')}<p class="note">有记录的 ${ds.length} 天，平均每天 ${Math.round(avg).toLocaleString()} kcal。</p>`:'<p class="empty">这个月没有记录。</p>'}${ds.filter(x=>x[0]!==t).map(([d,l])=>`<section class="day"><h3><span>${dayName(d)}</span><span>${Math.round(sum(l,x=>x.k)).toLocaleString()} kcal</span></h3>${byMeal(l)}</section>`).join('')}`:'';
 }
 /* ---- 记吃的，顺便算卡路里 ----
    K＝卫生部（KKM）《Panduan Nilai Kalori》与 MyFCD 的数值：[名字, 一个单位多少 kcal, 单位, 大约多重, 没说数量时当几个] */
@@ -542,7 +544,7 @@ function autoEat(id){ // 回：马上算到的 kcal；要问 Gemini 的会晚一
   return 0;
 }
 function addMeal(m){snd('yum');
-  const x={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:today(),t:Date.now(),n:m.n.slice(0,60),k:Math.round(m.k),b:(m.b||'').slice(0,300)},old=S.meals;let had=0;
+  const x={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:today(),t:Date.now(),n:m.n.slice(0,60),k:Math.round(m.k),b:(m.b||'').slice(0,300),...(m.m?{m:m.m}:{})},old=S.meals;let had=0;
   if(m.ph){x.ph=1;const a=S.meals.filter(y=>y.i&&y.d===x.d&&Math.abs(y.t-x.t)<54e5);had=a.length;S.meals=S.meals.filter(y=>!a.includes(y))}
   S.meals=[...S.meals,x];save();if(view==='eat')eat();if(storageOK)toast(`记下了 ${x.n}，约 ${x.k} kcal${had?'，代替刚才自动算的':''}`,()=>{S.meals=old;save();render()});
 }
@@ -594,12 +596,13 @@ async function told(){
   const v=$('e-t').value.trim();if(!v||busy)return;eatErr='';photo=null;let m;
   if(key()&&navigator.onLine){busy='正在估算…';eat();try{m=await estimate([{text:ASK()+'\n用户说吃了：'+JSON.stringify(v.slice(0,200))}])}catch(e){eatErr=e.say||'出了点问题，再试一次。'}busy=''}
   if(!m){const a=simp(v).split(/[，。、,;；\n]|然后|还有|和/).map(x=>{const f=foodOf(trimName(x)),q=x.match(/(半|两|二|三|2|3)\s*[份碗杯盘包个片粒罐串]/);return f&&{n:f.n,k:Math.round(f.k*(q?{半:.5,两:2,二:2,三:3}[q[1]]||+q[1]:1))}}).filter(Boolean);if(a.length)m={n:a.map(x=>x.n).join('、'),k:sum(a,x=>x.k),b:'内置的粗略估算'};else eatErr=eatErr||'内置的表里没有这个食物，先开通拍照估算。'}
-  if(m){eatErr='';$('e-t').value='';addMeal(m)}eat();
+  if(m){eatErr='';$('e-t').value='';const w=/早餐|午餐|晚餐|早饭|午饭|晚饭|宵夜|夜宵/.exec(simp(v))?.[0];if(w)m.m=w[0]==='早'?'早餐':w[0]==='午'?'午餐':'晚餐';addMeal(m)}eat();
 }
-function openMeal(x){mealEd=x;mk=x.k;$('m-n').value=x.n;$('m-k').value=Math.round(x.k);$('m-b').textContent=x.b||'';$('meal').showModal()}
+let mm='';const mmUI=()=>{$('m-m').innerHTML=AUTO.map(m=>`<button type="button" data-mm="${m}" aria-pressed="${m===mm}">${m}</button>`).join('')};
+function openMeal(x){mealEd=x;mk=x.k;$('m-n').value=x.n;$('m-k').value=Math.round(x.k);$('m-b').textContent=x.b||'';mm=whichMeal(x);mmUI();$('meal').showModal()}
 $('m-x').onclick=()=>$('meal').close();
 $('m-f').onsubmit=e=>{e.preventDefault();const k=Math.round(+$('m-k').value);if(!(k>0&&k<=1e4))return;const me=mealEd,tx0=me.i&&S.tx.find(z=>z.id===me.i);if(tx0&&k!==me.k&&!/和|加|跟|配|、|\+|&/.test(tx0.n)){const f=kcOf(tx0.n)||{u:'份',d:1,g:''},c=tx0.q==null?f.d:PORTION.test(tx0.u||'')?tx0.q*f.d:tx0.q;kcSet(tx0.n,{p:Math.round(k/c*10)/10,u:f.u,g:f.g,d:f.d,s:'M'})}
-  S.meals=S.meals.map(y=>y.id===mealEd.id?{...y,k,n:$('m-n').value.trim().slice(0,60)||y.n}:y);save();$('meal').close();eat();toast('改好了')};
+  S.meals=S.meals.map(y=>y.id===mealEd.id?{...y,...(mm!==whichMeal(y)?{m:mm}:{}),k,n:$('m-n').value.trim().slice(0,60)||y.n}:y);save();$('meal').close();eat();toast('改好了')};
 $('m-del').onclick=()=>{const x=mealEd;S.meals=S.meals.filter(y=>y.id!==x.id);save();$('meal').close();eat();toast('删掉了',()=>{S.meals.push(x);save();render()})};
 ['e-shot','e-pick'].forEach(i=>$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)look(f)});
 $('e-say').onsubmit=e=>{e.preventDefault();told()};
@@ -889,7 +892,7 @@ const csv=()=>'\ufeff'+[['日期','时间','类别','名称','金额(RM)','付�
 function clean(j){
   if(!j||!Array.isArray(j.tx))throw 0;
   const tx=j.tx.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(x.a)).map(x=>{const y={id:String(x.id),d:x.d,t:+x.t||0,a:+x.a,c:cat(x.c)[0],n:String(x.n||'').slice(0,60),p:String(x.p||'')};if(x.ap)y.ap=1;if(+x.q>0&&+x.q<100)y.q=+x.q;if(x.u)y.u=String(x.u).slice(0,1);if(x.sp)y.sp=1;if(x.s)y.s=x.s==='bank'?'bank':'tng';if(x.oc)y.oc=String(x.oc).slice(0,8);if(x.m)y.m=String(x.m).slice(0,6);if(+x.k>0)y.k=+x.k;const q=x.aa;if(q&&+q.f>=y.a){y.aa={f:+q.f,n:Math.min(50,Math.max(2,+q.n||2)),g:+q.g||0};if(q.z)y.aa.z=1;if(q.r)y.aa.r=1;if(q.w)y.aa.w=String(q.w).slice(0,40)}return y});
-  const meals=(Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&+x.k>0).map(x=>({id:String(x.id),d:x.d,t:+x.t||0,n:String(x.n||'食物').slice(0,60),k:+x.k,b:String(x.b||'').slice(0,300),...(x.i?{i:String(x.i),q:+x.q||1}:{}),...(x.ph?{ph:1}:{})}));
+  const meals=(Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&+x.k>0).map(x=>({id:String(x.id),d:x.d,t:+x.t||0,n:String(x.n||'食物').slice(0,60),k:+x.k,b:String(x.b||'').slice(0,300),...(x.i?{i:String(x.i),q:+x.q||1}:{}),...(x.ph?{ph:1}:{}),...(AUTO.includes(x.m)?{m:x.m}:{})}));
   return migrate({tx,meals,set:j.set&&typeof j.set==='object'?j.set:{}});
 }
 
@@ -903,6 +906,7 @@ document.addEventListener('click',e=>{
   else if(D.snd){S.set.snd=D.snd;save();sndUI();wake();snd('meow')}
   else if(D.mic){S.set.mic=D.mic;if(D.mic==='ask')micOff();save();sndUI()}
   else if(D.turn){S.set.turn=D.turn;save();sndUI();turn()}
+  else if(D.mm){mm=D.mm;mmUI()}
   else if(D.kh){S.set.kh=D.kh;save();sndUI()}
   else if(D.ac){S.set.ac=D.ac;save();sndUI()}
   else if(D.look){S.set.look=D.look;save();dress();lookUI()}

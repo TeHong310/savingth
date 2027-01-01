@@ -141,3 +141,5 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 .side.t270{--st:env(safe-area-inset-right);--sb:min(34px,env(safe-area-inset-left))}.side.t270 body,.side.t270 dialog[open]{transform:translateX(100vw) rotate(90deg)}
 .side,.side :not(input[type=range],#plus,#plus *,#toast){touch-action:auto!important}
 .big small{letter-spacing:0;font-size:15px}
+.mp{margin-top:14px}.mp+.mp{margin-top:18px}.mp h3{border:0!important;padding:0 4px 8px!important;margin:0!important;display:flex;justify-content:space-between;font-size:15px;font-weight:600;color:var(--mut)}.mp h3 span:first-child{color:var(--ink);font-size:17px}#eat h2{margin-bottom:0}.day>h3{border:0;color:var(--mut)}.day .mp h3 span:first-child{font-size:15px;color:inherit}
+#eat .list li+li .row::before{left:16px}
