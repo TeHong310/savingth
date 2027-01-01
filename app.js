@@ -176,7 +176,7 @@ function foodOf(n){
   const c=[...FOODS.map(f=>[f.n.toLowerCase(),f.n]),...Object.entries(ALIAS)].filter(x=>l.includes(x[0])).sort((a,b)=>b[0].length-a[0].length)[0];
   return c&&FOODS.find(f=>f.n===c[1]);
 }
-const trimName=s=>{let p;s=s.replace(/[\s:：!！?？~]+/g,' ').trim();do{p=s;s=s.replace(/^(hey siri|帮我们|帮我|请|麻烦|记录一下|记录|记一下|记下|记账|登记|一下|我们|我|点了|刚刚|刚才|然后|还有|再|和|跟|又|买了|买|吃了|吃|喝了|喝|花了|付了|用了|用|一共|总共|给了|是|了|的)\s*/,'').replace(/\s*(帮我记录|记录|一共|总共|合共|加起来|花了|付了|用了|给了|要|是|用|花|了|共|去了)$/,'').trim()}while(p!==s&&s);return s};
+const trimName=s=>{let p;s=s.replace(/[\s:：!！?？~]+/g,' ').trim();s=s.replace(/^(做|坐|搭|叫)\s*(?=grab|巴士|火车|的士)/i,'');do{p=s;s=s.replace(/^(hey siri|帮我们|帮我|请|麻烦|记录一下|记录|记一下|记下|记账|登记|一下|我们|我|点了|刚刚|刚才|然后|还有|再|和|跟|又|买了|买|吃了|吃|喝了|喝|花了|付了|用了|用|一共|总共|给了|是|了|的)\s*/,'').replace(/\s*(帮我记录|记录|一共|总共|合共|加起来|花了|付了|用了|给了|要|是|用|花|了|共|去了)$/,'').trim()}while(p!==s&&s);return s};
 const MEAL={早餐:[8,5,11],午餐:[13,11,16],下午茶:[16,14,18],晚餐:[19,17,23],宵夜:[22,21,28]};
 function clock(s,now){ // 从句子里拿出日期、时间、哪一餐
   const C='[零〇一二两三四五六七八九十]',cn=x=>x==null?null:num(x);let d=new Date(now.getFullYear(),now.getMonth(),now.getDate()),past=false,per='',m='',x;
@@ -289,6 +289,8 @@ async function ask(parts){
     if(r.s===200||![404,429,500,502,503,504].includes(r.s))break;
   }
   if(!r.s)throw fail(r.t?'等太久了，再试一次。':'连不到 Google，看看网络再试一次。');
+  if(r.s===402)throw fail('这个密钥绑了付费账单，余额是 0。到“卡路里”页换一个 Free 项目的密钥。');
+  if(r.s===403&&/verif|free.?tier|billing/i.test(JSON.stringify(r.j)))throw fail('Google 要你先验证这个项目。到 AI Studio 的 API Keys 页看看。');
   if(r.s===429)throw fail('免费次数暂时用完了，过一阵子再试。');
   if([401,403].includes(r.s)||r.s===400&&/key/i.test(JSON.stringify(r.j)))throw fail('密钥不能用。到“卡路里”页最下面按“换密钥”，再贴一次。');
   if(r.s===400&&/location/i.test(JSON.stringify(r.j)))throw fail('Google 不让这个地区使用。');
@@ -358,9 +360,9 @@ async function heardIt(r){
   clearTimeout(r.max);r.stream.getTracks().forEach(t=>t.stop());$('talk').className='wait';talkUI('正在听写…','');let txt='';
   try{const w=await toWav(new Blob(r.parts,{type:r.m.mimeType}));
     if(w.peak<.012)throw fail('没听到声音，靠近一点再说一次。');
-    txt=String((await ask([{text:HEAR},{inline_data:{mime_type:'audio/wav',data:w.data}}])).text||'').trim().slice(0,200);
-    if(!txt)throw fail('没听到你说什么，再试一次。')}
-  catch(e){talkEnd(r);toast(e.say||'这次听不到，再试一次。');return}
+    r.sent=true;txt=String((await ask([{text:HEAR},{inline_data:{mime_type:'audio/wav',data:w.data}}])).text||'').trim().slice(0,200);
+    r.sent=false;if(!txt)throw fail('没听到你说什么，再试一次。')}
+  catch(e){talkEnd(r);if(r.sent)openSay();toast((e.say||'这次听不到，再试一次。')+(r.sent?' 先用键盘的麦克风说。':''));return}
   talkEnd(r);sayFor=null;const h=listen(txt,r.at);
   if(h.items.length&&!h.miss){addMany(h.items);return}
   openSay();$('y-t').value=txt;hear();toast('听到了，可是少了价钱。补上再按记下。');

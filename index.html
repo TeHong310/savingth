@@ -16,7 +16,7 @@
 <section id="eat" class="pg" hidden><div id="e-sum"></div>
 <div id="e-cam"><label class="shot"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M12 6l-2.500 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h20a3 3 0 0 0 3-3V13a3 3 0 0 0-3-3h-3.500L20 6z" fill="currentColor"/><circle cx="16" cy="18" r="5.500" fill="var(--hot)"/><circle cx="16" cy="18" r="3" fill="currentColor"/></svg>拍食物<input id="e-shot" type="file" accept="image/*" capture="environment"></label><label class="soft pick">从相册选<input id="e-pick" type="file" accept="image/*"></label></div>
 <div id="e-key" class="key" hidden><h2>开通拍照和语音，只做一次</h2><p>由 Google Gemini 的免费额度来看照片、听你说话，不用信用卡。</p>
-<ol><li>打开 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>，用 Google 账号登入</li><li>按 Create API key，再复制</li><li>回来贴在这里</li></ol>
+<ol><li>打开 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>，用 Google 账号登入</li><li>按 Create API key，项目选<b>新建</b>的，不要选有付费账单的，再复制</li><li>回来贴在这里</li></ol>
 <form id="k-f" novalidate><label for="k-i">API 密钥</label><input id="k-i" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"><p id="k-err" class="err" role="alert"></p><button id="k-ok" class="main">测试并保存</button></form>
 <p class="note">密钥只存在这部手机，不会放进备份。照片和按住猫爪的录音会送去 Google；用免费额度时，Google 可能拿来改进产品，所以不要拍到人脸或单据，也不要说私人的事。</p></div>
 <div id="e-state" aria-live="polite"></div>
