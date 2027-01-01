@@ -18,8 +18,8 @@ const cat=id=>CATS.find(c=>c[0]===id)||CATS[6];
 // 粗略估算，一份的卡路里
 const FOODS=Object.entries({'椰浆饭':400,'椰浆饭加炸鸡':680,'鸡饭':600,'杂菜饭':650,'扁担饭 Nasi Kandar':800,'炒饭':630,'白饭':200,'炒粿条':740,'福建虾面':530,'咖喱面':550,'亚参叻沙':430,'云吞面':410,'板面':480,'粿条汤':380,'炒面 Mee Goreng':650,'Maggi Goreng':560,'快熟面':390,'肉骨茶加饭':600,'Roti Canai':300,'Roti Telur':360,'印度煎饼 Thosai':190,'薄饼 Popiah':190,'沙爹 5串':220,'包子':220,'点心 3粒':180,'咖椰吐司':280,'鸡蛋':75,'面包 1片':80,'炸鸡 1块':290,'汉堡':500,'薯条':350,'披萨 1片':280,'意大利面':600,'寿司 6件':300,'沙拉':200,'Kopi O':60,'Kopi':130,'Kopi C':120,'拉茶':180,'美禄冰':200,'拿铁':190,'美式咖啡':10,'珍珠奶茶':400,'可乐 1罐':140,'100 Plus 1罐':85,'煎蕊 Cendol':390,'红豆冰 ABC':300,'冰淇淋':200,'香蕉':105,'苹果':95}).map(([n,k])=>({n,k}));
 
-let S={v:2,tx:[],meals:[],set:{}};
-function migrate(j){const meals=Array.isArray(j.meals)?j.meals.slice():[],tx=[];for(const x of j.tx){const{k,o,...y}=x;if(k>0)meals.push({id:'m'+x.id,d:x.d,t:x.t||0,n:x.n||'食物',k});if(y.a>0)tx.push(y)}return{v:2,tx,meals,set:j.set||{}}}
+let S={v:2,tx:[],meals:[],set:{},wait:[],got:[]};
+function migrate(j){const meals=Array.isArray(j.meals)?j.meals.slice():[],tx=[];for(const x of j.tx){const{k,o,...y}=x;if(k>0)meals.push({id:'m'+x.id,d:x.d,t:x.t||0,n:x.n||'食物',k});if(y.a>0)tx.push(y)}return{v:2,tx,meals,set:j.set||{},wait:Array.isArray(j.wait)?j.wait:[],got:Array.isArray(j.got)?j.got:[]}}
 let storageOK=true;
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.tx))S=migrate(j)}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true}catch(e){storageOK=false;toast('手机空间不够，没有存到。先去设置备份。')}}
@@ -45,22 +45,25 @@ function budget(extra=0,skip){
   const share=(n-first+1)/n;
   const full=s.income-(s.save||0)-(s.fixed||0),pool=full*share;
   const tx=S.tx.filter(x=>x.d.slice(0,7)===ym&&+x.d.slice(8)>=first&&x.id!==skip);
-  const before=sum(tx.filter(x=>x.d<t),x=>x.a),now=sum(tx.filter(x=>x.d===t),x=>x.a)+extra,after=sum(tx.filter(x=>x.d>t),x=>x.a);
+  const adj=s.adj||{},cov=d=>Math.min(adj[d]||0,sum(tx.filter(x=>x.d===d),x=>x.a)),took=sum(Object.keys(adj).filter(d=>d.slice(0,7)===ym),cov);
+  const before=sum(tx.filter(x=>x.d<t),x=>x.a)-(took-cov(t)),now=sum(tx.filter(x=>x.d===t),x=>x.a)-cov(t)+extra,after=sum(tx.filter(x=>x.d>t),x=>x.a);
   const left=n-d+1,allow=Math.max(0,(pool-before-after)/left);
   const poolLeft=pool-before-now-after;
-  return{pool,allow,now,left:allow-now,poolLeft,next:left>1?Math.max(0,poolLeft/(left-1)):0,days:left,save:(s.save||0)*share,part:share<1};
+  return{pool,allow,now,left:allow-now,poolLeft,next:left>1?Math.max(0,poolLeft/(left-1)):0,days:left,save:Math.max(0,(s.save||0)*share-took),took,tookToday:cov(t),part:share<1};
 }
 
 /* ---- 猫 ---- */
 function catSVG(m){
   const eye=m==='sleep'?'<path d="M48 80q8 7 16 0M80 80q8 7 16 0" class="ln"/>':m==='over'?'<circle cx="56" cy="78" r="9" fill="#fff" stroke="#3a2b3d" stroke-width="3"/><circle cx="88" cy="78" r="9" fill="#fff" stroke="#3a2b3d" stroke-width="3"/><circle cx="56" cy="78" r="3" fill="#3a2b3d"/><circle cx="88" cy="78" r="3" fill="#3a2b3d"/>':'<ellipse cx="56" cy="79" rx="5" ry="6.5" fill="#3a2b3d"/><ellipse cx="88" cy="79" rx="5" ry="6.5" fill="#3a2b3d"/><circle cx="58" cy="76.500" r="1.800" fill="#fff"/><circle cx="90" cy="76.500" r="1.800" fill="#fff"/>';
   const mouth=m==='over'?'<ellipse cx="72" cy="99" rx="4.500" ry="5.500" fill="#3a2b3d"/>':'<path d="M64 94q4 5 8 0q4 5 8 0" class="ln"/>';
-  return`<svg viewBox="14 8 242 166" role="img" aria-label="${m==='sleep'?'睡着的猫':m==='over'?'吓到的猫':'醒着的猫'}"><defs><clipPath id="cb"><path d="M66 132C58 72 108 48 158 52c58 4 76 44 70 80z"/></clipPath><clipPath id="ch"><ellipse cx="72" cy="80" rx="45" ry="37"/></clipPath></defs><path class="tail" d="M214 122c34-2 32 22 20 44" fill="none" stroke="#f08a24" stroke-width="17" stroke-linecap="round"/><path d="M66 132C58 72 108 48 158 52c58 4 76 44 70 80z" fill="#fff"/><g clip-path="url(#cb)"><ellipse cx="200" cy="64" rx="44" ry="34" fill="#f08a24"/><ellipse cx="140" cy="54" rx="27" ry="20" fill="#4a3b4d"/><path d="M60 126q84 14 176-4v14H60z" fill="#3a2b3d" opacity=".09"/></g><path d="M33 66L32 26q1-7 7-3l28 22z" fill="#4a3b4d"/><path d="M111 66l1-40q-1-7-7-3L77 45z" fill="#f08a24"/><path d="M40 52l-1-17 14 11zM104 52l1-17-14 11z" fill="#ffa9b8"/><ellipse cx="72" cy="80" rx="45" ry="37" fill="#fff"/><g clip-path="url(#ch)"><ellipse cx="108" cy="52" rx="29" ry="21" fill="#f08a24"/><ellipse cx="35" cy="52" rx="24" ry="17" fill="#4a3b4d"/></g>${eye}<path d="M68 88h8l-4 4.500z" fill="#f0607f" stroke="#f0607f" stroke-width="2" stroke-linejoin="round"/>${mouth}<path d="M30 88l-13-3M30 95l-12 3M114 88l13-3M114 95l12 3" class="ln" style="stroke-width:2"/><ellipse cx="56" cy="127" rx="15" ry="9" fill="#fff"/><ellipse cx="92" cy="127" rx="15" ry="9" fill="#fff"/><path d="M52 124v5M60 124v5M88 124v5M96 124v5" class="ln" style="stroke-width:2"/></svg>`;
+  return`<svg viewBox="14 8 242 166" overflow="visible" role="img" aria-label="${m==='sleep'?'睡着的猫':m==='over'?'吓到的猫':'醒着的猫'}"><defs><clipPath id="cb"><path d="M66 132C58 72 108 48 158 52c58 4 76 44 70 80z"/></clipPath><clipPath id="ch"><ellipse cx="72" cy="80" rx="45" ry="37"/></clipPath></defs><path class="tail" d="M214 122c34-2 32 22 20 44" fill="none" stroke="#f08a24" stroke-width="17" stroke-linecap="round"/><g class="bd"><path d="M66 132C58 72 108 48 158 52c58 4 76 44 70 80z" fill="#fff"/><g clip-path="url(#cb)"><ellipse cx="200" cy="64" rx="44" ry="34" fill="#f08a24"/><ellipse cx="140" cy="54" rx="27" ry="20" fill="#4a3b4d"/><path d="M60 126q84 14 176-4v14H60z" fill="#3a2b3d" opacity=".09"/></g></g><g class="hg"><path d="M33 66L32 26q1-7 7-3l28 22z" fill="#4a3b4d"/><path d="M40 52l-1-17 14 11z" fill="#ffa9b8"/><g class="er"><path d="M111 66l1-40q-1-7-7-3L77 45z" fill="#f08a24"/><path d="M104 52l1-17-14 11z" fill="#ffa9b8"/></g><ellipse cx="72" cy="80" rx="45" ry="37" fill="#fff"/><g clip-path="url(#ch)"><ellipse cx="108" cy="52" rx="29" ry="21" fill="#f08a24"/><ellipse cx="35" cy="52" rx="24" ry="17" fill="#4a3b4d"/></g><g class="ey">${eye}</g><path class="hap ln" d="M48 82q8-9 16 0M80 82q8-9 16 0"/><path d="M68 88h8l-4 4.500z" fill="#f0607f" stroke="#f0607f" stroke-width="2" stroke-linejoin="round"/>${mouth}<path d="M30 88l-13-3M30 95l-12 3M114 88l13-3M114 95l12 3" class="ln" style="stroke-width:2"/></g><ellipse cx="56" cy="127" rx="15" ry="9" fill="#fff"/><ellipse cx="92" cy="127" rx="15" ry="9" fill="#fff"/><path d="M52 124v5M60 124v5M88 124v5M96 124v5" class="ln" style="stroke-width:2"/>${m==='sleep'?'<g class="zz"><text x="20" y="40">z</text><text x="10" y="24">z</text></g>':''}</svg>`;
 }
 
 /* ---- 画面 ---- */
 let view='home',month=today().slice(0,7),shownDay=today(),hm=month,q='',fc='';
-const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${c[1]}${x.p?' · '+esc(x.p):''}</small></span><strong>${rm(x.a)}</strong></button></li>`};
+const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
+const hm2=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
+const when=x=>[x.m,!x.ap&&x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''].filter(Boolean).join(' ');
 const byTime=(a,b)=>b.d.localeCompare(a.d)||(b.t||0)-(a.t||0);
 
 function home(){
@@ -68,9 +71,11 @@ function home(){
   let mood='sleep',label,num,say;
   if(!b){mood='awake';label='今天花了';num=rm(spent);say='<button class="cta" data-go="set">填薪水，算每天能花多少</button>'}
   else if(b.poolLeft<0){mood='over';label='这个月超支了';num=rm(-b.poolLeft);say=`再花就会用到你要存的 ${rm(b.save,0)}。`}
-  else if(b.left<0){mood='over';label='今天超了';num=rm(-b.left);say=b.days>1?`明天起每天能花 ${rm(b.next)}，还是存得到。`:'今天是这个月最后一天。'}
-  else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
-  $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><div class="cat">${catSVG(mood)}</div></header>
+  else if(b.left<0){mood='over';label='今天超了';num=rm(-b.left);say=b.days>1?`已经自动摊到剩下的 ${b.days-1} 天：明天起每天 ${rm(b.next)}，比今天少 ${rm(b.allow-b.next)}。月底还是存得到 ${rm(b.save,0)}。`:`今天是这个月最后一天，会少存 ${rm(-b.left)}。`}
+  else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=b.left<.01?'今天的额度刚好用完。':mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
+  const over=b&&b.left<-.004&&b.poolLeft>=0&&b.days>1;
+  $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
+  ${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<button data-wait="${esc(w.id)}">“${esc(w.s)}”</button>`).join('')}</div>`:''}
   <dl class="facts"><div><dt>今天花了</dt><dd>${rm(spent)}</dd></div><div><dt>这个月剩</dt><dd>${b?rm(Math.max(0,b.poolLeft),0):'未设定'}</dd></div><div><dt>这个月要存</dt><dd>${b?rm(b.save,0):'未设定'}</dd></div></dl>
   <h2>今天的记录</h2>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按下面的猫爪记第一笔。</p>'}`;
 }
@@ -101,20 +106,20 @@ function plan(){
   const sv=Math.min(+sl.value,max||2000),free=inc-fx-sv;
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
-function settings(){const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
+function settings(){boxUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 function render(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'));({home,history,stats,eat,set:settings})[view]()}
 function go(v){view=v;render();scrollTo(0,0)}
 
 /* ---- 提示 ---- */
-let tt,undoFn;
+let tt,undoFn,petT,petN=0;
 function toast(m,u){$('toast').innerHTML=`<span>${esc(m)}</span>${u?'<button id="undo">撤销</button>':''}`;undoFn=u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?7000:4500)}
 
 /* ---- 记一笔 ---- */
-let ed=null,c0='food',pay='',dirtyDate=false;
+let ed=null,c0='food',pay='',dirtyDate=false,dirtyTime=false;
 const PAY=['现金','TNG eWallet','银行卡','转账'];
 function openAdd(x){
   ed=x||null;c0=x?.c||'food';pay=x?.p||S.set.pay||'现金';dirtyDate=!!x;
-  $('f-h').textContent=x?'改这笔':'记一笔';$('f-a').value=x?.a||'';$('f-n').value=x?.n||'';$('f-d').value=x?.d||today();$('f-d').max=today();$('f-err').textContent='';$('f-del').hidden=!x;
+  $('f-h').textContent=x?'改这笔':'记一笔';$('f-a').value=x?.a||'';$('f-n').value=x?.n||'';$('f-d').value=x?.d||today();$('f-d').max=today();dirtyTime=!!x;$('f-tm').value=x?(when({...x,m:''})):hm2(Date.now());$('f-err').textContent='';$('f-del').hidden=!x;
   form();$('add').showModal();$('add').scrollTop=0;$('f-a').focus();
 }
 function form(){
@@ -138,7 +143,8 @@ function submit(){
   if(a<0||a>1e6){$('f-err').textContent='金额不对，再看一下。';return}
   if(!a){$('f-err').textContent='填金额才能记下。';$('f-a').focus();return}
   const d=dirtyDate&&$('f-d').value?$('f-d').value:today();
-  const x={id:ed?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),d,t:ed?.t||Date.now(),a,c:c0,n:$('f-n').value.trim().slice(0,60),p:pay};
+  const tm=$('f-tm').value,[H,M]=tm.split(':').map(Number),day=parse(d);let t=Date.now(),ap=0;if(ed||dirtyTime||d!==today()){if(tm&&(ed||dirtyTime))t=day.setHours(H,M,0,0);else{t=day.setHours(12,0,0,0);ap=1}}
+  const x={id:ed?.id||Date.now().toString(36)+Math.random().toString(36).slice(2,7),d,t,a,c:c0,n:$('f-n').value.trim().slice(0,60),p:pay};if(ap)x.ap=1;if(ed?.m)x.m=ed.m;
   const was=budget();
   if(ed)S.tx=S.tx.map(y=>y.id===x.id?x:y);else S.tx.push(x);
   S.set.pay=pay;save();$('add').close();render();if(!storageOK)return;
@@ -149,7 +155,7 @@ function submit(){
 }
 
 /* ---- 听懂一句话 ---- */
-const TS={};const T='雞飯麵塊兩車買錢條餅茶點湯飲鮮魚蝦豬鴨雜菜薯醬蘋漢電話費費網險貸單賬帳轉現銀遊戲藥醫診鞋褲紙髮禮樂樓圖書學過橋洗衛個盤給還後從東開關門燈燒煎參雲貴檳釐仙馬幣總這點萬億閒間濕乾爐蘿蔔豐腸營養護膚場園館';const Z='鸡饭面块两车买钱条饼茶点汤饮鲜鱼虾猪鸭杂菜薯酱苹汉电话费费网险贷单账账转现银游戏药医诊鞋裤纸发礼乐楼图书学过桥洗卫个盘给还后从东开关门灯烧煎参云贵槟厘仙马币总这点万亿闲间湿干炉萝卜丰肠营养护肤场园馆';
+const TS={};const T='雞飯麵塊兩車買錢條餅茶點湯飲鮮魚蝦豬鴨雜菜薯醬蘋漢電話費費網險貸單賬帳轉現銀遊戲藥醫診鞋褲紙髮禮樂樓圖書學過橋洗衛個盤給還後從東開關門燈燒煎參雲貴檳釐仙馬幣總這點萬億閒間濕乾爐蘿蔔豐腸營養護膚場園館週號時記錄幫鐘剛請麼們開';const Z='鸡饭面块两车买钱条饼茶点汤饮鲜鱼虾猪鸭杂菜薯酱苹汉电话费费网险贷单账账转现银游戏药医诊鞋裤纸发礼乐楼图书学过桥洗卫个盘给还后从东开关门灯烧煎参云贵槟厘仙马币总这点万亿闲间湿干炉萝卜丰肠营养护肤场园馆周号时记录帮钟刚请么们开';
 [...T].forEach((c,i)=>TS[c]=Z[i]);
 const simp=s=>[...s].map(c=>TS[c]||c).join('').replace(/[０-９．]/g,c=>c==='．'?'.':String.fromCharCode(c.charCodeAt(0)-65248));
 const D='零一二三四五六七八九';
@@ -170,51 +176,81 @@ function foodOf(n){
   const c=[...FOODS.map(f=>[f.n.toLowerCase(),f.n]),...Object.entries(ALIAS)].filter(x=>l.includes(x[0])).sort((a,b)=>b[0].length-a[0].length)[0];
   return c&&FOODS.find(f=>f.n===c[1]);
 }
-const trimName=s=>{let p;s=s.replace(/[\s:：!！?？~]+/g,' ').trim();do{p=s;s=s.replace(/^(我们|我|刚刚|刚才|然后|还有|再|和|跟|又|买了|买|吃了|吃|喝了|喝|花了|付了|用了|用|一共|总共|给了|是|了|的)\s*/,'').replace(/\s*(一共|总共|花了|付了|用了|给了|要|是|用|花|了|共|去了)$/,'').trim()}while(p!==s&&s);return s};
-function listen(text){
-  let s=simp(text).replace(/(\d),(?=\d{3}(?!\d))/g,'$1'),d=today(),p=S.set.pay||'现金';
-  const ago=/大前天/.test(s)?3:/前天/.test(s)?2:/昨天|昨晚/.test(s)?1:0;if(ago){const y=new Date();y.setDate(y.getDate()-ago);d=ymd(y)}
-  s=s.replace(/大前天|前天|昨天|昨晚|今天|今早|今晚/g,'');
+const trimName=s=>{let p;s=s.replace(/[\s:：!！?？~]+/g,' ').trim();do{p=s;s=s.replace(/^(hey siri|帮我们|帮我|请|麻烦|记录一下|记录|记一下|记下|记账|登记|一下|我们|我|点了|刚刚|刚才|然后|还有|再|和|跟|又|买了|买|吃了|吃|喝了|喝|花了|付了|用了|用|一共|总共|给了|是|了|的)\s*/,'').replace(/\s*(帮我记录|记录|一共|总共|合共|加起来|花了|付了|用了|给了|要|是|用|花|了|共|去了)$/,'').trim()}while(p!==s&&s);return s};
+const MEAL={早餐:[8,5,11],午餐:[13,11,16],下午茶:[16,14,18],晚餐:[19,17,23],宵夜:[22,21,28]};
+function clock(s,now){ // 从句子里拿出日期、时间、哪一餐
+  const C='[零〇一二两三四五六七八九十]',cn=x=>x==null?null:num(x);let d=new Date(now.getFullYear(),now.getMonth(),now.getDate()),past=false,per='',m='',x;
+  const eat=(r,f)=>{x=s.match(r);if(x){s=s.replace(x[0],' ');f(x)}return!!x};
+  const back=n=>{d.setDate(d.getDate()-n);if(n)past=true};
+  eat(/大前天|前天|昨天|昨日|昨晚|昨早|今天|今日|今早|今晚/,x=>{back({大前天:3,前天:2,昨:1}[x[0]]||(x[0][0]==='昨'?1:0));if(/晚/.test(x[0]))per='晚上';if(/早/.test(x[0]))per='早上'})
+  ||eat(new RegExp(`(\\d{1,2}|${C}{1,3})月(\\d{1,2}|${C}{1,3})[日号]?`),x=>{d=new Date(now.getFullYear(),cn(x[1])-1,cn(x[2]));if(d>now)d.setFullYear(d.getFullYear()-1);past=ymd(d)!==ymd(now)})
+  ||eat(/(上个?)?(?:星期|礼拜|周)([一二三四五六日天])/,x=>{const w='日一二三四五六'.indexOf(x[2]==='天'?'日':x[2]),W=now.getDay();back(x[1]?((W+6)%7)+7-((w+6)%7):(W-w+7)%7)})
+  ||eat(new RegExp(`(\\d{1,2}|${C}{1,3})号(?!店|桌|线)`),x=>{const n=cn(x[1]);if(n<1||n>31)return;d=new Date(now.getFullYear(),now.getMonth(),n);if(d>now)d=new Date(now.getFullYear(),now.getMonth()-1,n);past=ymd(d)!==ymd(now)});
+  eat(/下午茶|(早|午|晚)[餐饭](?!肉|包)|中餐(?!厅|馆)|宵夜|夜宵/,x=>{m=x[0]==='下午茶'?x[0]:/夜/.test(x[0])?'宵夜':x[0][0]==='中'?'午餐':x[0][0]+'餐'});
+  eat(/凌晨|早上|上午|中午|下午|傍晚|晚上|半夜/,x=>per=x[0]);
+  let H=null,M=0;
+  eat(new RegExp(`(?:(\\d{1,2}):(\\d{2})|(\\d{1,2}|十[一二]?|[一二两三四五六七八九])点钟?(?:(半)|(一刻)|(三刻)|((?:[二三四五]?十${C}?|\\d{2}|零[一-九]|零${C})分?|(?:\\d|${C})分))?)(?!心|[\\d.]|${C}|\\s*(?:块|元|令吉|零吉|ringgit|rm))\\s*(am|pm)?`,'i'),x=>{
+    H=x[1]?+x[1]:cn(x[3]);M=x[1]?+x[2]:x[4]?30:x[5]?15:x[6]?45:x[7]?cn(x[7].replace(/分/,'').replace(/^[零〇](?=.)/,'')):0;
+    if(x[8])per=/p/i.test(x[8])?'下午':'早上'});
+  if(H!==null&&(H>23||M>59))H=null;
+  let t,ap=0;
+  if(H!==null){
+    if(H<12){if(/下午|傍晚|晚上/.test(per)||per==='中午'&&H<5||!per&&(m==='晚餐'||m==='下午茶'||m==='宵夜'&&H>5||m==='午餐'&&H<6))H+=12;
+      else if(!per&&!m&&past){if(H>0&&H<7)H+=12}
+      else if(!per&&!m){const k=new Date(d);k.setHours(H+12,M);if(k<=now)H+=12}}
+    else if(H===12&&/凌晨|半夜|晚上/.test(per))H=0;
+    const k=new Date(d);k.setHours(H,M,0,0);t=+k;
+  }else{
+    const w=MEAL[m],h=now.getHours(),n=per&&!m?{凌晨:[3,0,6],早上:[9,5,12],上午:[10,8,12],中午:[12,11,14],下午:[15,12,18],傍晚:[18,17,20],晚上:[20,18,24],半夜:[0,0,5]}[per]:w;
+    if(!past&&(!n||h>=n[1]&&h<n[2]||n[2]>24&&h<n[2]-24))t=+now;
+    else{const k=new Date(d);k.setHours(n?n[0]:12,0,0,0);t=+k;ap=1;if(per&&!m)m=per}
+  }
+  return{s,d:ymd(d),t,ap,m};
+}
+function listen(text,now=new Date()){
+  let s=simp(text).replace(/(\d),(?=\d{3}(?!\d))/g,'$1'),p=S.set.pay||'现金';
+  const k=clock(s,now),d=k.d;s=k.s;
   for(const[n,r]of[['TNG eWallet',/(用\s*)?(tng|t&g|touch\s*(n|and|&)?\s*go|电子钱包|e-?wallet)(\s*ewallet)?(付款|付|给)?/i],['转账',/(用\s*)?(转账|duit\s*now|bank transfer)(付款|付|给)?/i],['银行卡',/(用\s*)?(刷卡|银行卡|信用卡|credit card|debit card)(付款|付|给)?/i],['现金',/(用\s*|给\s*)?(现金|cash)(付款|付|给)?/i]])if(r.test(s)){p=n;s=s.replace(r,' ');break}
   const raw=[],mem=new Map();S.tx.slice().sort(byTime).forEach(x=>{const k=x.n.toLowerCase();if(x.n&&!mem.has(k))mem.set(k,x)});
-  let miss='';
+  let miss=[];
   for(const seg of s.split(/[，。；;、\n]|,|\.(?!\d)|然后|还有/)){
     if(!seg.trim())continue;
     let m=[...seg.matchAll(MONEY)].map(x=>({i:x.index,e:x.index+x[0].length,a:x[5]?num(x[5])*(/毛|角/.test(x[6])?.1:.01):x[4]?num(x[4]):num(x[1])+(x[2]?.5:x[3]?(/^\d\d$/.test(x[3])?+x[3]/100:num(x[3])/10):0)}));
     if(!m.length){let z=[...seg.matchAll(BARE)];const dd=z.filter(x=>/\.\d/.test(x[1]||''));m=(dd.length>1?dd:z.slice(-1)).map(x=>({i:x.index,e:x.index+x[0].length,a:num(x[1]||x[2])}))}
-    if(!m.length){const n=trimName(seg),o=mem.get(n.toLowerCase());if(o&&o.a)raw.push({n,a:o.a,old:1});else if(n)miss=n;continue}
+    if(!m.length){const n=trimName(seg),o=mem.get(n.toLowerCase());if(o&&o.a)raw.push({n,a:o.a,old:1});else if(n)miss.push(n);continue}
     const front=trimName(seg.slice(0,m[0].i));
-    m.forEach((x,j)=>{let n=front?seg.slice(j?m[j-1].e:0,x.i):seg.slice(x.e,m[j+1]?.i??seg.length);if(front&&j===m.length-1&&m.length===1)n+=' '+seg.slice(x.e);n=trimName(n);if(!n&&miss){n=miss}miss='';raw.push({n,a:x.a})});
+    if(!front&&/一共|总共|合共|加起来/.test(seg)){if(raw.some(x=>!x.old))continue;const n=[...raw.map(x=>x.n),...miss].join('、');raw.length=0;miss=[];raw.push({n,a:m[0].a});continue}
+    m.forEach((x,j)=>{let n=front?seg.slice(j?m[j-1].e:0,x.i):seg.slice(x.e,m[j+1]?.i??seg.length);if(front&&j===m.length-1&&m.length===1)n+=' '+seg.slice(x.e);n=trimName(n);if(!n&&miss.length){n=miss.join('、');miss=[]}raw.push({n:n||k.m,a:x.a})});
   }
-  return{miss,items:raw.filter(x=>x.a>0&&x.a<1e6).map(x=>{
+  return{miss:miss.join('、'),items:raw.filter(x=>x.a>0&&x.a<1e6).map(x=>{
     let n=x.n,o=1;const q=n.match(/(半|一|两|二|三|1|2|3)\s*(份|碗|杯|盘|包|个|片|粒|罐|瓶|只)/);if(q){const k={半:.5,一:1,两:2,二:2,三:3}[q[1]]||+q[1];n=trimName(n.replace(q[0],' '));o=k}
     const own=mem.get(n.toLowerCase());let c=own?.c,f=null;
     if(!c){f=foodOf(n);const k=KEYS.find(y=>y[1].test(n));c=k&&k[0]!=='food'&&!(f&&f.n.toLowerCase()===n.toLowerCase())?k[0]:f||k?'food':'other'}
-    const y={d,a:r2(x.a),c,n:n.slice(0,60),p,old:x.old};
+    const y={d,t:k.t,a:r2(x.a),c,n:n.slice(0,60),p,old:x.old};if(k.ap)y.ap=1;if(k.m&&k.m!==y.n)y.m=k.m;
 
     return y})};
 }
-function addMany(a){
-  const was=budget(),ids=[];a.forEach((x,i)=>{const{old,...y}=x;y.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,7);y.t=Date.now()+i;ids.push(y.id);S.tx.push(y)});
-  save();$('say').close();render();if(!storageOK)return;
+function addMany(a,from=''){
+  const was=budget(),ids=[];a.forEach((x,i)=>{const{old,...y}=x;y.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,7);y.t=(y.t||Date.now())+i;ids.push(y.id);S.tx.push(y)});
+  if(sayFor)S.wait=S.wait.filter(w=>w.id!==sayFor.id);save();if($('say').open)$('say').close();render();if(!storageOK)return;
   const b=budget(),u=()=>{S.tx=S.tx.filter(x=>!ids.includes(x.id));save();render()};
-  toast(b&&b.poolLeft<0&&was.poolLeft>=0?`这个月超支 ${rm(-b.poolLeft)}`:b&&b.left<0&&was.left>=0?`记下了，今天超了 ${rm(-b.left)}`:a.length>1?`记下了 ${a.length} 笔`:`记下了 ${a[0].n||cat(a[0].c)[1]} ${rm(a[0].a)}`,u);
+  toast(from+(b&&b.poolLeft<0&&was.poolLeft>=0?`这个月超支 ${rm(-b.poolLeft)}`:b&&b.left<0&&was.left>=0?`记下了，今天超了 ${rm(-b.left)}`:a.length>1?`记下了 ${a.length} 笔`:`记下了 ${a[0].n||cat(a[0].c)[1]} ${rm(a[0].a)}`),u);
 }
-let heard=[],often=[];
+let heard=[],often=[],sayFor=null;
 function hear(){
-  const v=$('y-t').value,r=v.trim()?listen(v):{items:[],miss:''};heard=r.items;
-  $('y-out').innerHTML=heard.map(x=>{const c=cat(x.c);return`<li class="row"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${x.d===today()?'':dayName(x.d)+' · '}${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
+  const v=$('y-t').value,r=v.trim()?listen(v,sayFor?new Date(sayFor.t):undefined):{items:[],miss:''};heard=r.items;
+  $('y-out').innerHTML=heard.map(x=>{const c=cat(x.c);return`<li class="row"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${dayName(x.d)} ${when(x)} · ${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
   $('y-ok').hidden=!heard.length;$('y-ok').textContent=heard.length>1?`记下 ${heard.length} 笔，共 ${rm(sum(heard,x=>x.a))}`:'记下';
   $('y-fix').hidden=heard.length!==1;
 }
-function openSay(){
+function openSay(w){sayFor=w||null;
   const h=new Date().getHours(),from=Date.now()-60*864e5,m=new Map();
   S.tx.filter(x=>x.n&&x.a&&x.t>from).sort(byTime).forEach(x=>{const k=x.c+x.n,o=m.get(k)||{x,s:0};const g=Math.abs(new Date(x.t).getHours()-h);o.s+=Math.min(g,24-g)<=2?3:1;m.set(k,o)});
   often=[...m.values()].sort((a,b)=>b.s-a.s).slice(0,8).map(o=>o.x);
   $('y-often').hidden=!often.length;$('y-of').innerHTML=often.map((x,i)=>`<button type="button" data-of="${i}"><i style="background:${cat(x.c)[2]}"></i>${esc(x.n)} <b>${rm(x.a)}</b></button>`).join('');
-  $('y-t').value='';hear();$('say').showModal();$('y-t').focus();
+  $('y-t').value=w?w.s:'';$('y-del').hidden=!w;hear();$('say').showModal();$('y-t').focus();
 }
-function manual(x){$('say').close();openAdd();if(!x)return;c0=x.c;pay=x.p;$('f-a').value=x.a;$('f-n').value=x.n;if(x.d!==today()){$('f-d').value=x.d;dirtyDate=true}form()}
+function manual(x){$('say').close();openAdd();if(!x)return;c0=x.c;pay=x.p;$('f-a').value=x.a;$('f-n').value=x.n;if(x.d!==today()){$('f-d').value=x.d;dirtyDate=true}if(x.t){$('f-tm').value=x.ap?'':hm2(x.t);dirtyTime=!x.ap}form()}
 
 /* ---- 卡路里 ---- */
 const KK='meow-gemini-key',API='https://generativelanguage.googleapis.com/v1beta/';
@@ -289,16 +325,49 @@ $('k-f').onsubmit=async e=>{e.preventDefault();const v=$('k-i').value.trim(),o=$
   $('k-ok').disabled=false;$('k-ok').textContent='测试并保存'};
 $('e-off').onclick=()=>{const k=key();try{localStorage.removeItem(KK)}catch(e){}eatErr='';eat();toast('密钥拿掉了，可以贴新的',()=>{try{localStorage.setItem(KK,k)}catch(e){}render()})};
 
+/* ---- 操作按钮 / Siri：捷径把话放进自己的私人 GitHub repo，app 打开时收进来 ---- */
+const GK='meow-inbox',GH='https://api.github.com/repos/';
+const box=()=>{try{return JSON.parse(localStorage.getItem(GK))}catch(e){return null}};
+const gh=(b,path,o={})=>fetch(GH+b.r+path,{cache:'no-store',...o,headers:{Authorization:'Bearer '+b.k,Accept:'application/vnd.github+json'}});
+let pulling=false;
+async function pull(loud){
+  const b=box();if(!b||pulling||!navigator.onLine)return;pulling=true;
+  try{
+    const r=await gh(b,'/issues?state=open&sort=created&direction=asc&per_page=50');
+    if(!r.ok){if([401,403,404].includes(r.status))toast('语音收件箱连不上，到设置重新贴 token。');return}
+    const add=[],done=[];
+    for(const i of await r.json()){
+      if(i.pull_request)continue;const no=+i.number,t=new Date(i.created_at),txt=String(i.title||'').trim().slice(0,200);done.push(no);
+      if(S.got.includes(no)||!txt)continue;S.got=[...S.got,no].slice(-300);
+      const h=listen(txt,t);add.push(...h.items);
+      if(!h.items.length)S.wait.push({id:'w'+no,s:txt,t:+t});else if(h.miss&&(foodOf(h.miss)||KEYS.some(k=>k[1].test(h.miss))))S.wait.push({id:'w'+no,s:h.miss,t:+t});
+    }
+    if(add.length){sayFor=null;addMany(add,'语音：')}else if(done.length){save();if(!$('add').open&&view!=='set')render()}else if(loud)toast('连上了，目前没有新的语音');
+    if(storageOK)for(const no of done)await gh(b,'/issues/'+no,{method:'PATCH',body:'{"state":"closed"}'}).catch(()=>{});
+  }catch(e){if(loud)toast('连不到 GitHub，看看网络。')}finally{pulling=false}
+}
+function boxUI(){const b=box();$('g-in').hidden=!!b;$('g-on').hidden=!b;if(b){$('g-url').textContent=GH+b.r+'/issues';$('g-auth').textContent='Bearer '+b.k}}
+$('g-f').onsubmit=async e=>{e.preventDefault();const o=$('g-err'),r=$('g-r').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),k=$('g-k').value.trim();
+  if(!/^[\w.-]+\/[\w.-]+$/.test(r)){o.textContent='repo 要写成 名字/maomao-inbox。';return}if(!k){o.textContent='先贴上 token。';return}
+  o.textContent='';$('g-ok').disabled=true;
+  try{const b={r,k},q=await gh(b,''),j=await q.json().catch(()=>({}));
+    if(!q.ok)o.textContent=q.status===404?'找不到这个 repo，看看名字和 token 的权限。':'token 不能用，看看有没有贴完整。';
+    else if(!j.private)o.textContent='这个 repo 是公开的，别人会看到你的花费。先改成 Private。';
+    else if(!(await gh(b,'/issues?per_page=1')).ok)o.textContent='token 没有 Issues 的权限，要选 Read and write。';
+    else{localStorage.setItem(GK,JSON.stringify(b));$('g-k').value='';boxUI();pull(true)}
+  }catch(_){o.textContent='连不到 GitHub，看看网络再试一次。'}$('g-ok').disabled=false};
+$('g-try').onclick=()=>pull(true);$('g-off').onclick=()=>{try{localStorage.removeItem(GK)}catch(e){}boxUI()};
+
 /* ---- 备份 ---- */
 async function give(name,text,type){
   const f=new File([text],name,{type});
   try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return true}}catch(e){if(e.name==='AbortError')return false}
   const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2e4);return true;
 }
-const csv=()=>'\ufeff'+[['日期','类别','名称','金额(RM)','付款方式','卡路里'],...S.tx.slice().sort(byTime).map(x=>[x.d,cat(x.c)[1],x.n,x.a,x.p||'','']),...S.meals.slice().sort(byTime).map(x=>[x.d,'卡路里',x.n,'','',x.k])].map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
+const csv=()=>'\ufeff'+[['日期','时间','类别','名称','金额(RM)','付款方式','卡路里'],...S.tx.slice().sort(byTime).map(x=>[x.d,when(x),cat(x.c)[1],x.n,x.a,x.p||'','']),...S.meals.slice().sort(byTime).map(x=>[x.d,when(x),'卡路里',x.n,'','',x.k])].map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
 function clean(j){
   if(!j||!Array.isArray(j.tx))throw 0;
-  const tx=j.tx.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(x.a)).map(x=>{const y={id:String(x.id),d:x.d,t:+x.t||0,a:+x.a,c:cat(x.c)[0],n:String(x.n||'').slice(0,60),p:String(x.p||'')};if(+x.k>0)y.k=+x.k;return y});
+  const tx=j.tx.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(x.a)).map(x=>{const y={id:String(x.id),d:x.d,t:+x.t||0,a:+x.a,c:cat(x.c)[0],n:String(x.n||'').slice(0,60),p:String(x.p||'')};if(x.ap)y.ap=1;if(x.m)y.m=String(x.m).slice(0,6);if(+x.k>0)y.k=+x.k;return y});
   const meals=(Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&+x.k>0).map(x=>({id:String(x.id),d:x.d,t:+x.t||0,n:String(x.n||'食物').slice(0,60),k:+x.k,b:String(x.b||'').slice(0,300)}));
   return migrate({tx,meals,set:j.set&&typeof j.set==='object'?j.set:{}});
 }
@@ -317,13 +386,19 @@ document.addEventListener('click',e=>{
   else if(D.again){const x=S.meals.find(y=>y.id===D.again);if(x)addMeal({n:x.n,k:x.k,b:x.b})}
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
   else if(D.of){const{c,n,a,p}=often[+D.of];addMany([{d:today(),c,n,a,p}])}
+  else if(b.id==='cat'){const w=['喵～','呼噜呼噜','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
+  else if(b.id==='cover'){const x=budget(),a={...S.set.adj},t=today();a[t]=r2((a[t]||0)-x.left);S.set.adj=a;save();render();toast(`${rm(-x.left)} 从存款出`)}
+  else if(b.id==='uncover'){const a={...S.set.adj};delete a[today()];S.set.adj=a;save();render()}
+  else if(D.wait){const w=S.wait.find(x=>x.id===D.wait);if(w)openSay(w)}
+  else if(D.copy){const v=$(D.copy).textContent;navigator.clipboard.writeText(v).then(()=>toast('复制了'),()=>toast('复制不到，长按文字来复制。'))}
   else if(b.id==='undo'){undoFn?.();$('toast').hidden=true}
 });
-$('plus').onclick=openSay;$('y-x').onclick=()=>$('say').close();$('y-t').oninput=hear;$('y-man').onclick=()=>manual();$('y-fix').onclick=()=>manual(heard[0]);$('y-f').onsubmit=e=>{e.preventDefault();if(heard.length)addMany(heard)};$('y-t').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(heard.length)addMany(heard)}};$('f-x').onclick=()=>$('add').close();
+$('plus').onclick=()=>openSay();$('y-del').onclick=()=>{S.wait=S.wait.filter(w=>w.id!==sayFor.id);save();$('say').close();render()};$('y-x').onclick=()=>$('say').close();$('y-t').oninput=hear;$('y-man').onclick=()=>manual();$('y-fix').onclick=()=>manual(heard[0]);$('y-f').onsubmit=e=>{e.preventDefault();if(heard.length)addMany(heard)};$('y-t').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(heard.length)addMany(heard)}};$('f-x').onclick=()=>$('add').close();
 $('f').onsubmit=e=>{e.preventDefault();submit()};
 $('f-del').onclick=()=>{const x=ed;S.tx=S.tx.filter(y=>y.id!==x.id);save();$('add').close();render();toast('删掉了',()=>{S.tx.push(x);save();render()})};
 $('f-a').oninput=()=>{$('f-err').textContent='';after()};
 $('f-n').oninput=sugg;
+$('f-tm').onchange=()=>{dirtyTime=true};
 $('f-d').onchange=()=>{dirtyDate=true;after()};
 $('hq').oninput=e=>{q=e.target.value;history()};
 ['s-inc','s-fix','s-save'].forEach(i=>$(i).oninput=plan);
@@ -335,14 +410,22 @@ $('s-form').onsubmit=e=>{e.preventDefault();const inc=+$('s-inc').value,fx=+$('s
   $('s-err').textContent='';S.set={...S.set,gross:+$('s-gross').value||0,lin:$('s-lin').checked,income:inc,fixed:fx,save:Math.min(+$('s-save').value,inc-fx),kcal:k,start:S.set.start||today()};save();go('home');if(storageOK)toast('设定好了')};
 $('b-save').onclick=async()=>{if(await give(`猫猫记账备份-${today()}.json`,JSON.stringify(S),'application/json'))toast('备份文件准备好了')};
 $('b-csv').onclick=()=>give(`猫猫记账-${today()}.csv`,csv(),'text/csv');
-$('b-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=clean(JSON.parse(await f.text())),old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={v:2,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}catch(_){toast('这个文件不是猫猫记账的备份。')}};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&today()!==shownDay){const o=shownDay.slice(0,7);if(em===o)em=today().slice(0,7);shownDay=today();if(month===o)month=shownDay.slice(0,7);if(hm===o)hm=shownDay.slice(0,7);if(view!=='set')render()}});
+$('b-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=clean(JSON.parse(await f.text())),old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}catch(_){toast('这个文件不是猫猫记账的备份。')}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull();if(!document.hidden&&today()!==shownDay){const o=shownDay.slice(0,7);if(em===o)em=today().slice(0,7);shownDay=today();if(month===o)month=shownDay.slice(0,7);if(hm===o)hm=shownDay.slice(0,7);if(view!=='set')render()}});
 
 const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!alone&&/iPhone|iPad/.test(navigator.userAgent))$('inst').hidden=false;
 $('inst-x').onclick=()=>$('inst').hidden=true;
-render();
+render();pull();addEventListener('online',()=>pull());
 navigator.storage?.persist?.().catch(()=>{});
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol!=='file:'){
+  // 有新版就自己换上：正在填东西或看照片时先等一等
+  const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,going=false;
+  const swap=()=>{if(fresh&&!going&&!busy&&!pulling&&!document.querySelector('dialog[open]')&&view!=='set'&&!$('e-t').value&&!$('k-i').value){going=true;try{sessionStorage.setItem('meow-new','1')}catch(e){}location.reload()}};
+  sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});
+  setInterval(swap,3000);
+  sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const look=()=>{if(!document.hidden)r?.update().catch(()=>{})};document.addEventListener('visibilitychange',look);setInterval(look,60000)}).catch(()=>{});
+  try{if(sessionStorage.getItem('meow-new')){sessionStorage.removeItem('meow-new');toast('已经更新到新版')}}catch(e){}
+}
 if(location.hostname==='127.0.0.1')window.__t={listen,takeHome,budget,catSVG};
 }

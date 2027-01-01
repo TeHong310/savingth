@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hans"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com; object-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><title>猫猫记账</title>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' https://generativelanguage.googleapis.com https://api.github.com; object-src 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer"><title>猫猫记账</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="记录花费、存款和卡路里的小 app，资料只存在自己的手机里。">
 <meta name="robots" content="noindex">
@@ -35,6 +35,9 @@
 <h2>每月想存多少</h2><input id="s-save" type="range" min="0" max="2000" step="50" aria-label="每月想存多少"><div id="s-out"></div>
 <h2>卡路里</h2><label for="s-kcal">每天参考数（可以不填）</label><input id="s-kcal" type="number" inputmode="numeric" placeholder="kcal">
 <p id="s-err" class="err" role="alert"></p><button class="main">保存设定</button></form>
+<h2>长按说话就记（操作按钮）</h2>
+<div id="g-in"><p class="note">要先有一个 Private 的 GitHub repo，和只能进这个 repo 的 token。</p><form id="g-f" novalidate><label for="g-r">repo</label><input id="g-r" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="名字/maomao-inbox"><label for="g-k">token</label><input id="g-k" type="password" autocomplete="off"><p id="g-err" class="err" role="alert"></p><button id="g-ok" class="main">测试并连接</button></form></div>
+<div id="g-on" hidden><p class="note">连好了。做捷径时，把这两个复制过去：</p><div class="cp"><span>网址</span><code id="g-url"></code><button class="soft" data-copy="g-url">复制</button></div><div class="cp"><span>Authorization</span><code id="g-auth" class="sec"></code><button class="soft" data-copy="g-auth">复制</button></div><div class="two"><button id="g-try" class="soft">现在收一次</button><button id="g-off" class="soft">断开</button></div></div>
 <h2>备份</h2><p class="note"><span id="s-count"></span> 资料只在这部手机里。删掉图标或换手机之前，先备份。</p>
 <div class="two"><button id="b-save" class="soft">备份</button><button id="b-csv" class="soft">导出 Excel 可开的表</button></div>
 <label class="soft file">从备份加回<input id="b-in" type="file" accept=".json,application/json"></label>
@@ -44,14 +47,14 @@
 <div class="top"><button type="button" id="y-x">取消</button><h1 id="y-h">说一句就记</h1><button type="button" id="y-man">自己填</button></div>
 <div class="in"><label for="y-t">按键盘上的麦克风，然后说</label><textarea id="y-t" rows="2" autocomplete="off" placeholder="鸡饭八块半，停车三块"></textarea>
 <ul id="y-out" class="list" aria-live="polite"></ul><button id="y-ok" class="main" hidden>记下</button><button type="button" id="y-fix" class="lnk" hidden>有错，改一下</button>
-<div id="y-often" hidden><h2>常记的，按一下就记下</h2><div id="y-of" class="chips"></div></div></div></form></dialog>
+<button type="button" id="y-del" class="del" hidden>不要这句</button><div id="y-often" hidden><h2>常记的，按一下就记下</h2><div id="y-of" class="chips"></div></div></div></form></dialog>
 <dialog id="add" aria-labelledby="f-h"><form id="f" novalidate>
 <div class="top"><button type="button" id="f-x">取消</button><h1 id="f-h">记一笔</h1><button class="ok">保存</button></div>
 <div class="in"><div class="amt"><label for="f-a">RM</label><input id="f-a" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00"></div><p id="f-after" aria-live="polite"></p><p id="f-err" class="err" role="alert"></p>
 <div id="f-c" class="chips" role="group" aria-label="类别"></div>
 <label for="f-n" id="f-nl">买了什么</label><input id="f-n" autocomplete="off" maxlength="60" placeholder="可以不填"><div id="f-s" class="chips scroll"></div>
 <label>怎么付</label><div id="f-p" class="chips" role="group" aria-label="怎么付"></div>
-<label for="f-d">日期</label><input id="f-d" type="date"><button type="button" id="f-del" class="del">删掉这笔</button></div></form></dialog>
+<div class="dt"><div><label for="f-d">日期</label><input id="f-d" type="date"></div><div><label for="f-tm">时间</label><input id="f-tm" type="time"></div></div><button type="button" id="f-del" class="del">删掉这笔</button></div></form></dialog>
 <dialog id="meal" aria-labelledby="m-h"><form id="m-f" novalidate><div class="top"><button type="button" id="m-x">取消</button><h1 id="m-h">改这餐</h1><button class="ok">保存</button></div>
 <div class="in"><label>实际吃了多少</label><div class="chips"><button type="button" data-x="0.5">一半</button><button type="button" data-x="0.75">大半</button><button type="button" data-x="1">全部</button><button type="button" data-x="1.5">一份半</button><button type="button" data-x="2">两份</button></div><label for="m-k">卡路里（kcal）</label><input id="m-k" type="number" inputmode="numeric"><label for="m-n">名称</label><input id="m-n" autocomplete="off" maxlength="60"><p id="m-b" class="note"></p><button type="button" id="m-del" class="del">删掉这餐</button></div></form></dialog>
 <div id="toast" role="status" hidden></div>
