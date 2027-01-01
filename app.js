@@ -76,7 +76,7 @@ function home(){
   else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=b.left<.01?'今天的额度刚好用完。':mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
   const over=b&&b.left<-.004&&b.poolLeft>=0&&b.days>1;
   $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
-  ${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<button data-wait="${esc(w.id)}">“${esc(w.s)}”</button>`).join('')}</div>`:''}
+  ${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<div class="wt"><button data-wait="${esc(w.id)}">“${esc(w.s)}”</button><button data-nowait="${esc(w.id)}" aria-label="不要这句">不要</button></div>`).join('')}</div>`:''}
   <dl class="facts"><div><dt>今天花了</dt><dd>${rm(spent)}</dd></div><div><dt>这个月剩</dt><dd>${b?rm(Math.max(0,b.poolLeft),0):'未设定'}</dd></div><div><dt>这个月要存</dt><dd>${b?rm(b.save,0):'未设定'}</dd></div></dl>
   <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`${tipOn('home')?'<p class="note">记录往右滑，可以改或删。</p>':''}<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}`;
 }
@@ -185,8 +185,12 @@ document.addEventListener('touchstart',e=>{
 document.addEventListener('scroll',()=>openRow&&closeRow(),{passive:true});
 
 /* ---- 提示 ---- */
+let toastEnd=0;
+function untoast(){const e=$('toast');clearTimeout(tt);if(e.hidden)return;e.classList.add('bye');tt=setTimeout(()=>{e.hidden=true;e.classList.remove('bye');e.style.transform=''},160)}
+$('toast').addEventListener('click',e=>{if(!e.target.closest('button'))untoast()});
+{let x=0,y=0;const t=$('toast');t.addEventListener('touchstart',e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});t.addEventListener('touchmove',e=>{const a=e.touches[0].clientX-x,b=e.touches[0].clientY-y;if(e.cancelable)e.preventDefault();t.style.transform=`translate(${a}px,${Math.max(0,b)}px)`;if(Math.hypot(a,Math.max(0,b))>50)untoast()},{passive:false});t.addEventListener('touchend',()=>{if(!t.classList.contains('bye'))t.style.transform=''})}
 let tt,undoFn,petT,petN=0;
-function toast(m,u,l='撤销'){$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button id="undo">${l}</button>`:''}`;undoFn=u;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,u?7000:4500)}
+function toast(m,u,l='撤销'){$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button id="undo">${l}</button>`:''}`;undoFn=u;const e=$('toast');e.hidden=false;e.classList.remove('bye');e.style.transform='';clearTimeout(tt);const ms=u?3500:Math.min(5000,1500+String(m).length*70);toastEnd=Date.now()+ms;tt=setTimeout(untoast,ms)}
 
 /* ---- 记一笔 ---- */
 let ed=null,c0='food',pay='',dirtyDate=false,dirtyTime=false;
@@ -456,7 +460,7 @@ async function heardIt(r){
   b.addEventListener('touchend',()=>{if(!long)openSay()});
   b.onclick=()=>{if(!long)openSay();long=false};
   $('talk').onclick=()=>{const r=rec;if(!r)return;if(r.busy){r.gone=true;talkEnd(r);if(!r.scan)openSay()}else if(!r.held)talkStop()};
-  document.addEventListener('visibilitychange',()=>{if(document.hidden&&rec?.m)talkStop(true)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()>toastEnd)$('toast').hidden=true;if(document.hidden&&rec?.m)talkStop(true)});
 }
 
 /* ---- 拍收据 ---- */
@@ -552,6 +556,7 @@ document.addEventListener('click',e=>{
   else if(b.id==='cat'){const w=['喵～','呼噜呼噜','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
   else if(b.id==='cover'){const x=budget(),a={...S.set.adj},t=today();a[t]=r2((a[t]||0)-x.left);S.set.adj=a;save();render();toast(`${rm(-x.left)} 从存款出`)}
   else if(b.id==='uncover'){const a={...S.set.adj};delete a[today()];S.set.adj=a;save();render()}
+  else if(D.nowait){const w=S.wait.find(x=>x.id===D.nowait);S.wait=S.wait.filter(x=>x!==w);save();render();toast('拿掉了',()=>{S.wait.push(w);save();render()})}
   else if(D.wait){const w=S.wait.find(x=>x.id===D.wait);if(w)openSay(w)}
   else if(D.copy){const v=$(D.copy).textContent;navigator.clipboard.writeText(v).then(()=>toast('复制了'),()=>toast('复制不到，长按文字来复制。'))}
   else if(b.id==='undo'){$('toast').hidden=true;undoFn?.()}
