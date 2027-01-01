@@ -67,13 +67,31 @@ function catSVG(m){
 /* ---- 画面 ---- */
 let view='home',month=today().slice(0,7),shownDay=today(),hm=month,q='',fc='';
 /* AA：x.a 是自己那份，x.aa={f 全部,n 几个人,g 还了多少,z 结束,r 提醒过,w 谁} */
-const full=x=>x.aa?.f||x.a,owe=x=>x.aa&&!x.aa.z?Math.max(0,r2(x.aa.f-x.a-(x.aa.g||0))):0,aaT=x=>x.aa?`AA ${x.aa.n} 人，先付 ${rm(x.aa.f)}${owe(x)?`，还欠 ${rm(owe(x))}`:''}`:'';
-const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p,aaT(x)].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
+const full=x=>x.aa?.f||x.a,owe=x=>x.aa&&!x.aa.z?Math.max(0,r2(x.aa.f-x.a-(x.aa.g||0))):0,aaT=x=>x.aa?`AA ${x.aa.n}人${owe(x)?`，还欠 ${rm(owe(x),0)}`:''}`:'';
+// 类别图标：猫头形状的小牌子
+const GLY={food:'<path d="M12 25h20M14 25q.5 8.500 8 8.500t8-8.500M20 21.500l9-6M23.500 21.500l7-3.500"/>',go:'<path d="M13 30v-5l2.500-6h13l2.500 6v5zM13.500 25h17"/><circle cx="17.500" cy="30.500" r="1.800" fill="#fff"/><circle cx="26.500" cy="30.500" r="1.800" fill="#fff"/>',daily:'<path d="M16.500 23h11v9a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2zM22 23v-5h5M19 18h3"/>',shop:'<path d="M14 21h16l-1 12.500H15zM18 21v-1.500a4 4 0 0 1 8 0V21"/>',bill:'<path d="M16 16.500h12V34l-3-2-3 2-3-2-3 2zM19.500 21.500h5M19.500 26h5"/>',tng:'<path d="M14 22h15l-4-4M30 28.500H15l4 4"/>',other:'<path d="M15 26h.01M22 26h.01M29 26h.01" stroke-width="4"/>'};
+const ico=c=>`<svg class="ic" viewBox="4 2 36 39" aria-hidden="true"><path d="M5 9q0-7 5.500-4.500L17 8h10l6.500-3.500Q39 2 39 9v19q0 12.500-17 12.500T5 28z" fill="${c[2]}"/><g fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round">${GLY[c[0]]||GLY.other}</g></svg>`;
+const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}">${ico(c)}<span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p,aaT(x)].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
 const hm2=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const when=x=>[x.m,!x.ap&&x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''].filter(Boolean).join(' ');
 const tipOn=v=>{try{return!localStorage.getItem('meow-tip-left-'+v)}catch(e){return false}};
 const byTime=(a,b)=>b.d.localeCompare(a.d)||(b.t||0)-(a.t||0);
 
+// 猫的房间：天色跟着时间，饭碗里剩多少＝今天还能花多少
+function room(part,fill){
+  const sun=part==='night'?'<path d="M128 34a15 15 0 1 0 13 23 12.500 12.500 0 0 1-13-23z" fill="#ffe9b0"/><g fill="#fff"><circle cx="58" cy="36" r="1.600"/><circle cx="82" cy="52" r="1.200"/><circle cx="96" cy="30" r="1.400"/><circle cx="62" cy="66" r="1.100"/></g>':part==='dusk'?'<circle cx="122" cy="84" r="17" fill="#ffd27a"/>':part==='morning'?'<circle cx="74" cy="70" r="15" fill="#fff0b8"/><path d="M106 44q2-9 11-8 5-8 14-2 10-1 9 10z" fill="#fff" opacity=".85"/>':'<circle cx="126" cy="44" r="13" fill="#ffe27a"/><path d="M52 52q2-10 12-9 6-8 15-2 11-1 10 11z" fill="#fff" opacity=".9"/>';
+  const k=Math.max(0,Math.min(1,fill));
+  return`<svg class="room" viewBox="0 0 440 250" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="var(--s1)"/><stop offset="1" stop-color="var(--s2)"/></linearGradient><radialGradient id="gl"><stop stop-color="#ffcf7a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient><clipPath id="wn"><rect x="40" y="18" width="116" height="110" rx="14"/></clipPath><clipPath id="bw"><path d="M90 130h100v69H90z"/></clipPath></defs>
+  <path d="M-200 172h900v90h-900z" fill="var(--fl)"/><path d="M-200 172h900v7h-900z" fill="var(--sk)"/><path d="M-200 212h900M70 179v33M250 179v33M420 179v33M-30 212v40M160 212v40M340 212v40" stroke="#000" stroke-width="1.500" opacity=".1"/>
+  <g clip-path="url(#wn)"><rect x="40" y="18" width="116" height="110" fill="url(#sk)"/>${sun}<path d="M40 96q16-15 34-7 14-12 30 2 18-9 52 6v12H40z" fill="var(--hl)"/><rect x="40" y="103" width="116" height="26" fill="var(--se)"/><path d="M40 103h116" stroke="var(--br)" stroke-width="3"/><path d="M74 108V76M78 108V76M116 108V76M120 108V76" stroke="var(--br)" stroke-width="2.200"/><path d="M40 92l36-16 42 26M76 76l42 0M76 76l21 26 21-26 38 22" stroke="var(--br)" stroke-width="1" fill="none" opacity=".8"/><path d="M52 115h18M92 120h24M130 113h14" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".35"/></g>
+  <rect x="40" y="18" width="116" height="110" rx="14" fill="none" stroke="var(--fr)" stroke-width="7"/><path d="M98 20v106" stroke="var(--fr)" stroke-width="5"/><rect x="30" y="126" width="136" height="10" rx="5" fill="var(--fr)"/>
+  <path d="M28 8h142" stroke="var(--fr)" stroke-width="5" stroke-linecap="round"/><path d="M30 10h30q-2 44-26 62 3 24 2 52-8 4-16 0 10-50 10-114zM168 10h-30q2 44 26 62-3 24-2 52 8 4 16 0-10-50-10-114z" fill="var(--cu)"/><path d="M26 72h11M161 72h11" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
+  <g><path d="M30 172c-2-22-16-26-18-40 14 2 20 14 20 24 2-16 2-28 14-36 6 14-4 28-10 38 6-6 14-10 20-8-4 12-16 16-22 22z" fill="#4f9a6a"/><path d="M16 170h34l-5 30q-1 4-5 4H26q-4 0-5-4z" fill="#e07a5a"/><path d="M14 167h38v9H14z" fill="#c9634a"/></g>
+  <circle class="glow" cx="396" cy="58" r="120" fill="url(#gl)"/><path d="M396 66v128" stroke="var(--fr)" stroke-width="5"/><ellipse cx="396" cy="195" rx="20" ry="5" fill="var(--fr)"/><path d="M378 30h36l12 38h-60z" fill="var(--la)"/>
+  <ellipse cx="306" cy="203" rx="124" ry="20" fill="var(--r1)"/><ellipse cx="306" cy="201" rx="102" ry="14" fill="var(--r2)"/>
+  <ellipse cx="140" cy="216" rx="34" ry="5" fill="#000" opacity=".16"/>${k>0?`<g clip-path="url(#bw)"><g transform="translate(0 ${r2((1-k)*17-3)})"><path d="M113 204q2-22 15-20 8-9 17-1 15 0 21 21z" fill="#b9733a"/><circle cx="127" cy="191" r="3" fill="#d9934f"/><circle cx="139" cy="187" r="3" fill="#d9934f"/><circle cx="151" cy="192" r="3" fill="#d9934f"/></g></g>`:''}<ellipse cx="140" cy="198" rx="29" ry="3.500" fill="#000" opacity=".22"/><path d="M109 198h62l-7 17q-1 2-4 2h-40q-3 0-4-2z" fill="#ff8a70"/><path d="M109 198h62" stroke="#ffb09c" stroke-width="3" stroke-linecap="round"/><path d="M131 207q6-5 12 0l5-4v8l-5-4q-6 5-12 0z" fill="#fff"/></svg>`;
+}
+const partOf=h=>h<6||h>=19?'night':h<10?'morning':h<17?'day':'dusk';
 function home(){
   const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t);
   let mood='sleep',label,num,say;
@@ -82,19 +100,28 @@ function home(){
   else if(b.left<0){mood='over';label='今天超了';num=rm(-b.left);say=b.days>1?`已经自动摊到剩下的 ${b.days-1} 天：明天起每天 ${rm(b.next)}，比今天少 ${rm(b.allow-b.next)}。月底还是存得到 ${rm(b.save,0)}。`:`今天是这个月最后一天，会少存 ${rm(-b.left)}。`}
   else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=b.left<.01?'今天的额度刚好用完。':mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
   const over=b&&b.left<-.004&&b.poolLeft>=0&&b.days>1;
-  $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
-  ${(ym=>S.set.rep!==ym&&S.tx.some(x=>x.d.slice(0,7)===ym)?`<div class="fix"><p>${mName(ym)}的猫猫报告好了。</p><button data-rep="${ym}">看存了多少</button></div>`:'')(lastYm())}${(k=>box()&&k.err&&Date.now()-k.bad>2592e5?`<div class="fix"><p>自动备份超过 3 天没有成功。</p><button data-go="set">去设置看</button></div>`:'')(bkGet())}${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<div class="wt"><button data-wait="${esc(w.id)}">“${esc(w.s)}”</button><button data-nowait="${esc(w.id)}" aria-label="不要这句">不要</button></div>`).join('')}</div>`:''}${oweCard()}
-  <dl class="facts"><div><dt>今天花了</dt><dd>${rm(spent)}</dd></div><div><dt>这个月剩</dt><dd>${b?rm(Math.max(0,b.poolLeft),0):'未设定'}</dd></div><div><dt>这个月要存</dt><dd>${b?rm(b.save,0):'未设定'}</dd></div></dl>
-  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}`;
+  const lm=lastYm(),bk=bkGet(),part=partOf(new Date().getHours()),f=b?(b.allow>0?b.left/b.allow:0):.6,N=[];
+  const card=(c,p,btn)=>N.push(`<div class="fix"><span class="fi">${c}</span><div><p>${p}</p>${btn}</div></div>`);
+  const own=oweCard();N.push(...own.ask);
+  if(over)card('🐟','是一次性的大件？可以从存款出，明天的额度就不会变少。',`<button id="cover">${rm(-b.left)} 从存款出</button>`);else if(b?.tookToday)card('🐟',`今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。`,'<button id="uncover">取消</button>');
+  if(S.wait.length)card('👂','用语音说的这几句没听懂，点一下补上：',S.wait.map(w=>`<div class="wt"><button data-wait="${esc(w.id)}">“${esc(w.s)}”</button><button class="no" data-nowait="${esc(w.id)}" aria-label="不要这句">不要</button></div>`).join(''));
+  if(box()&&bk.err&&Date.now()-bk.bad>2592e5)card('☁️','自动备份超过 3 天没有成功。','<button data-go="set">去设置看</button>');
+  if(S.set.rep!==lm&&S.tx.some(x=>x.d.slice(0,7)===lm))card('📖',`${mName(lm)}的猫猫报告好了。`,`<button data-rep="${lm}">看存了多少</button>`);
+  const used=b?Math.max(0,Math.min(100,(1-b.poolLeft/b.pool)*100)):0;
+  $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
+  <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
+  ${b?`<div class="mon"><div><span>这个月剩</span><b>${rm(Math.max(0,b.poolLeft),0)}</b></div><div><span>今天花了</span><b>${rm(spent)}</b></div><div><span>要存</span><b>${rm(b.save,0)}</b></div><p class="bar" role="img" aria-label="这个月用了 ${Math.round(used)}%"><i style="width:${used}%"></i></p></div>`:''}${own.card}
+  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
 }
 function monthNav(ym,w){const[a,b]=ym.split('-');return`<div class="mnav"><button data-m="-1" data-w="${w}" aria-label="上个月">‹</button><h1>${a}年${+b}月</h1><button data-m="1" data-w="${w}" aria-label="下个月" ${ym>=today().slice(0,7)?'disabled':''}>›</button></div>`}
 function history(){
   $('hnav').innerHTML=monthNav(hm,'h');
-  $('hcat').innerHTML=[['','全部'],...CATS].map(c=>`<button data-fc="${c[0]}" aria-pressed="${fc===c[0]}">${c[1]}</button>`).join('');
+  $('hcat').innerHTML=[['','全部'],...CATS].map(c=>`<button data-fc="${c[0]}" aria-pressed="${fc===c[0]}">${c[0]?ico(c):''}${c[1]}</button>`).join('');
   const ql=q.trim().toLowerCase();
   const tx=S.tx.filter(x=>(ql||x.d.slice(0,7)===hm)&&(!fc||x.c===fc)&&(!ql||(x.n+' '+cat(x.c)[1]+' '+(x.p||'')).toLowerCase().includes(ql))).sort(byTime);
   const days={};tx.forEach(x=>(days[x.d]??=[]).push(x));
   const tip=tipOn('history');
+  const mt=sum(tx,x=>x.a);$('hnav').innerHTML+=ql?'':`<div class="tot"><p class="lab">${fc?cat(fc)[1]+'花了':'一共花了'}</p><p class="big">${rm(mt)}</p><p class="note">${tx.length} 笔</p></div>`;
   $('hlist').innerHTML=(tip&&tx.length?'<p class="note">记录往左拉，可以 AA、改或删。</p>':'')+(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a,x=>x.a))}</span></h3><ul class="list">${a.map(row).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
 }
 function bars(arr,ym,f,col,line,unit){
@@ -603,10 +630,10 @@ function paidBack(raw,t,id){
 }
 const owing=()=>S.tx.filter(x=>owe(x)>0).sort((a,b)=>a.t-b.t);
 function oweCard(){
-  const l=owing();if(!l.length)return'';const tot=sum(l,owe),each=x=>r2((x.aa.f-x.a)/Math.max(1,x.aa.n-1));
-  return S.inc.filter(i=>i.t>=l[0].t-36e5&&i.a<=tot*1.1+1&&Date.now()-i.t<14*864e5).slice(0,3).map(i=>{const near=x=>Math.min(Math.abs(each(x)-i.a),Math.abs(owe(x)-i.a));
-    return`<div class="fix"><p>收到${i.n?' '+esc(i.n)+' 的':''} ${rm(i.a)}，是还哪一笔？</p>${l.slice().sort((a,b)=>near(a)-near(b)).slice(0,4).map(x=>`<button data-pay="${esc(i.id)}" data-to="${esc(x.id)}">${esc(x.n||cat(x.c)[1])}（还欠 ${rm(owe(x))}）</button>`).join('')}<button class="no" data-nopay="${esc(i.id)}">不是还钱的</button></div>`}).join('')+
-  `<div class="fix"><p>朋友还欠你 <b>${rm(tot)}</b></p>${l.map(x=>{const d=Math.round((parse(today())-parse(x.d))/864e5);return`<button data-owe="${esc(x.id)}">${esc(x.n||cat(x.c)[1])} ${rm(owe(x))}<small>${dayName(x.d)}${x.aa.w?'，'+esc(x.aa.w):''}${d>=7&&!x.aa.r?`。已经 ${d} 天了，提醒一下？`:''}</small></button>`}).join('')}</div>`;
+  const l=owing();if(!l.length)return{ask:[],card:''};const tot=sum(l,owe),each=x=>r2((x.aa.f-x.a)/Math.max(1,x.aa.n-1));
+  return{ask:S.inc.filter(i=>i.t>=l[0].t-36e5&&i.a<=tot*1.1+1&&Date.now()-i.t<14*864e5).slice(0,3).map(i=>{const near=x=>Math.min(Math.abs(each(x)-i.a),Math.abs(owe(x)-i.a));
+    return`<div class="fix"><span class="fi">💰</span><div><p>收到${i.n?' '+esc(i.n)+' 的':''} ${rm(i.a)}，是还哪一笔？</p>${l.slice().sort((a,b)=>near(a)-near(b)).slice(0,4).map(x=>`<button data-pay="${esc(i.id)}" data-to="${esc(x.id)}">${esc(x.n||cat(x.c)[1])}（还欠 ${rm(owe(x))}）</button>`).join('')}<button class="no" data-nopay="${esc(i.id)}">不是还钱的</button></div></div>`}),card:
+  `<div class="owes"><h2>朋友还欠你 <b>${rm(tot)}</b></h2>${l.map(x=>{const d=Math.round((parse(today())-parse(x.d))/864e5);return`<button data-owe="${esc(x.id)}">${ico(cat(x.c))}<span><b>${esc(x.n||cat(x.c)[1])}</b><small>${dayName(x.d)}${x.aa.w?'，'+esc(x.aa.w):''}${d>=7&&!x.aa.r?`。已经 ${d} 天了，提醒一下？`:''}</small></span><strong>${rm(owe(x))}</strong></button>`}).join('')}</div>`};
 }
 function setTx(id,f,msg){const old=S.tx,oi=S.inc;S.tx=S.tx.map(x=>x.id===id?f(x):x);return m=>{save();render();toast(m||msg,()=>{S.tx=old;S.inc=oi;save();render()})}}
 function gotBack(x,a){const g=Math.min(a,owe(x)),left=r2(owe(x)-g);setTx(x.id,y=>({...y,aa:{...y.aa,g:r2((y.aa.g||0)+g),...(left<.005?{z:1}:{})}}))(left<.005?`${x.n||'这笔'}全部还完了`:`收到 ${rm(g)}，还欠 ${rm(left)}`);return g}
