@@ -129,3 +129,4 @@ input:not([type=range],[type=checkbox],[type=file]),textarea{background:var(--ca
 .shot{border-radius:26px;background:#ff8a70;color:#33170f}#y-out.list{background:none}#y-out .row{background:var(--card);border-radius:18px;margin-top:8px;padding:10px 14px}
 @media(prefers-reduced-motion:reduce){.cl,.st circle{animation:none}}
 .rp{background:linear-gradient(var(--w1),var(--w2));color:var(--tx)}.rp .lab{color:inherit;opacity:.9}
+main>section,main>section.pg{padding-bottom:calc(130px + env(safe-area-inset-bottom))}
