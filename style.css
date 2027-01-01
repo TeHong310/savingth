@@ -163,3 +163,11 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 #b-cam{flex-direction:column}#b-cam .shot{min-height:96px}#b-cam .pick{justify-content:center;min-height:68px;font-size:19px}#b-rep label{margin-top:22px}
 @media(prefers-reduced-motion:reduce){.now svg{animation:none}}
 #b-pic{margin:10px 0 18px;padding:26px 0 18px;border-radius:26px;background:linear-gradient(var(--w1),var(--w2))}#b-pic svg{display:block;width:150px;margin:auto;overflow:visible}
+
+/* 存钱罐 */
+.jar{position:absolute;bottom:42px;right:calc(100% - 206px);width:96px;padding:0;z-index:1;text-align:center}@media(min-width:441px){.jar{right:234px}}@media(max-width:420px){.jar{right:auto;left:10px;width:86px}}.jar svg{display:block;width:100%;overflow:visible}.jar:active svg{transform:scale(.95)}.jtag{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:#fff;color:#3a2b3d;border-radius:12px;padding:1px 10px;font-size:14px;font-weight:800;white-space:nowrap;font-variant-numeric:tabular-nums}
+#j-pic svg{display:block;width:100%;overflow:visible}.jin{display:flex;flex-direction:column}.nog #j-gf{order:1}.nog #j-f{order:2}.nog .jin>*{order:3}.nog .jhero{order:0!important}.nog #j-gf{order:1!important}.nog #j-f{order:2!important}
+.jhero{text-align:center;border-radius:26px;padding:20px 16px 16px;background:linear-gradient(var(--w1),var(--w2));color:var(--tx)}#j-pic{width:138px;margin:0 auto 8px;position:relative}.jhero .big{font-size:42px}#j-say{min-height:1.5em}
+#j-pic::before{content:"";position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#ffc845;border:3px solid #d98e1f;opacity:0}#j-pic.drop::before{animation:drop .6s cubic-bezier(.5,0,.9,.6)}@keyframes drop{0%{opacity:1;transform:translateY(-54px)}85%{opacity:1;transform:translateY(22px) scaleY(.9)}100%{opacity:0;transform:translateY(34px) scale(.5)}}#j-pic.drop svg{animation:hop .5s .5s ease-out}
+.jx{width:44px;margin-right:-12px;color:var(--mut)}#j-l .list li+li .row::before{left:16px}#j-l .row{position:relative}
+@media(prefers-reduced-motion:reduce){#j-pic.drop::before,#j-pic.drop svg{animation:none}}

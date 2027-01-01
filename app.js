@@ -43,18 +43,22 @@ function takeHome(g,lind){
 }
 
 /* ---- 预算 ---- */
+/* ---- 存钱罐：记在 S.set.jar，备份会一起带走。o＝以前就存下的，不算这个月 ---- */
+const jar=()=>(Array.isArray(S.set.jar)?S.set.jar:[]).filter(x=>x&&isFinite(x.a)&&/^\d{4}-\d\d-\d\d$/.test(x.d)),jarSum=()=>r2(sum(jar(),x=>x.a)),jarIn=ym=>r2(sum(jar().filter(x=>!x.o&&x.d.slice(0,7)===ym),x=>x.a));
+const jarGoal=()=>{const g=S.set.jg;return g&&+g.a>0?{n:String(g.n||'').slice(0,20),a:+g.a}:null};
 function budget(extra=0,skip){
   const s=S.set;if(!(s.income>0))return null;
   const t=today(),ym=t.slice(0,7),n=dim(ym),d=+t.slice(8);
   const first=s.start&&s.start.slice(0,7)===ym?+s.start.slice(8):1;
   const share=(n-first+1)/n;
-  const full=s.income-(s.save||0)-(s.fixed||0),pool=full*share;
+  const full=s.income-(s.save||0)-(s.fixed||0),plan=Math.max(0,(s.save||0)*share);
   const tx=S.tx.filter(x=>x.d.slice(0,7)===ym&&+x.d.slice(8)>=first&&x.id!==skip);
   const adj=s.adj||{},cov=d=>Math.min(adj[d]||0,sum(tx.filter(x=>x.d===d),x=>x.a)),took=sum(Object.keys(adj).filter(d=>d.slice(0,7)===ym),cov);
   const before=sum(tx.filter(x=>x.d<t),x=>x.a)-(took-cov(t)),now=sum(tx.filter(x=>x.d===t),x=>x.a)-cov(t)+extra,after=sum(tx.filter(x=>x.d>t),x=>x.a);
+  const aim=Math.max(0,plan-took),extra2=Math.max(0,jarIn(ym)-aim),pool=full*share-extra2; // 存钱罐放多过原本要存的，多出来的就从能花的扣
   const left=n-d+1,allow=Math.max(0,(pool-before-after)/left);
   const poolLeft=pool-before-now-after;
-  return{pool,allow,now,left:allow-now,poolLeft,next:left>1?Math.max(0,poolLeft/(left-1)):0,days:left,save:Math.max(0,(s.save||0)*share-took),took,tookToday:cov(t),part:share<1};
+  return{pool,allow,now,left:allow-now,poolLeft,next:left>1?Math.max(0,poolLeft/(left-1)):0,days:left,save:aim+extra2,aim,took,tookToday:cov(t),part:share<1};
 }
 
 /* ---- 猫 ---- */
@@ -88,10 +92,9 @@ function room(part,fill){
   <g clip-path="url(#wn)"><rect x="40" y="18" width="116" height="110" fill="url(#sk)"/>${sun}<path d="M40 96q16-15 34-7 14-12 30 2 18-9 52 6v12H40z" fill="var(--hl)"/><rect x="40" y="103" width="116" height="26" fill="var(--se)"/><path d="M40 103h116" stroke="var(--br)" stroke-width="3"/><path d="M74 108V76M78 108V76M116 108V76M120 108V76" stroke="var(--br)" stroke-width="2.200"/><path d="M40 92l36-16 42 26M76 76l42 0M76 76l21 26 21-26 38 22" stroke="var(--br)" stroke-width="1" fill="none" opacity=".8"/><path d="M52 115h18M92 120h24M130 113h14" stroke="#fff" stroke-width="1.600" stroke-linecap="round" opacity=".35"/></g>
   <rect x="40" y="18" width="116" height="110" rx="14" fill="none" stroke="var(--fr)" stroke-width="7"/><path d="M98 20v106" stroke="var(--fr)" stroke-width="5"/><rect x="30" y="126" width="136" height="10" rx="5" fill="var(--fr)"/>
   <path d="M28 8h142" stroke="var(--fr)" stroke-width="5" stroke-linecap="round"/><path d="M30 10h30q-2 44-26 62 3 24 2 52-8 4-16 0 10-50 10-114zM168 10h-30q2 44 26 62-3 24-2 52 8 4 16 0-10-50-10-114z" fill="var(--cu)"/><path d="M26 72h11M161 72h11" stroke="#ffffff" stroke-width="4" stroke-linecap="round" opacity=".55"/>
-  <g><path d="M30 172c-2-22-16-26-18-40 14 2 20 14 20 24 2-16 2-28 14-36 6 14-4 28-10 38 6-6 14-10 20-8-4 12-16 16-22 22z" fill="#4f9a6a"/><path d="M16 170h34l-5 30q-1 4-5 4H26q-4 0-5-4z" fill="#e07a5a"/><path d="M14 167h38v9H14z" fill="#c9634a"/></g>
   <circle class="glow" cx="396" cy="58" r="120" fill="url(#gl)"/><path d="M396 66v128" stroke="var(--fr)" stroke-width="5"/><ellipse cx="396" cy="195" rx="20" ry="5" fill="var(--fr)"/><path d="M378 30h36l12 38h-60z" fill="var(--la)"/>
   <ellipse cx="306" cy="203" rx="124" ry="20" fill="var(--r1)"/><ellipse cx="306" cy="201" rx="102" ry="14" fill="var(--r2)"/>
-  <ellipse cx="140" cy="216" rx="34" ry="5" fill="#000" opacity=".16"/>${k>0?`<g clip-path="url(#bw)"><g transform="translate(0 ${r2((1-k)*17-3)})"><path d="M113 204q2-22 15-20 8-9 17-1 15 0 21 21z" fill="#b9733a"/><circle cx="127" cy="191" r="3" fill="#d9934f"/><circle cx="139" cy="187" r="3" fill="#d9934f"/><circle cx="151" cy="192" r="3" fill="#d9934f"/></g></g>`:''}<ellipse cx="140" cy="198" rx="29" ry="3.500" fill="#000" opacity=".22"/><path d="M109 198h62l-7 17q-1 2-4 2h-40q-3 0-4-2z" fill="#ff8a70"/><path d="M109 198h62" stroke="#ffb09c" stroke-width="3" stroke-linecap="round"/><path d="M131 207q6-5 12 0l5-4v8l-5-4q-6 5-12 0z" fill="#fff"/></svg>`;
+  <ellipse cx="158" cy="207" rx="44" ry="6" fill="#000" opacity=".2"/><g transform="translate(-86 2)"><ellipse cx="140" cy="216" rx="34" ry="5" fill="#000" opacity=".16"/>${k>0?`<g clip-path="url(#bw)"><g transform="translate(0 ${r2((1-k)*17-3)})"><path d="M113 204q2-22 15-20 8-9 17-1 15 0 21 21z" fill="#b9733a"/><circle cx="127" cy="191" r="3" fill="#d9934f"/><circle cx="139" cy="187" r="3" fill="#d9934f"/><circle cx="151" cy="192" r="3" fill="#d9934f"/></g></g>`:''}<ellipse cx="140" cy="198" rx="29" ry="3.500" fill="#000" opacity=".22"/><path d="M109 198h62l-7 17q-1 2-4 2h-40q-3 0-4-2z" fill="#ff8a70"/><path d="M109 198h62" stroke="#ffb09c" stroke-width="3" stroke-linecap="round"/><path d="M131 207q6-5 12 0l5-4v8l-5-4q-6 5-12 0z" fill="#fff"/></g></svg>`;
 }
 // 槟城的日出大约 7 点，日落大约 7 点半
 const mins=(d=new Date())=>d.getHours()*60+d.getMinutes(),partOf=(m=mins())=>m<420||m>=1170?'night':m<600?'morning':m<1050?'day':'dusk';
@@ -102,6 +105,31 @@ function dress(){ // 整个 app 的颜色跟着时间；设置里可以固定深
 }
 dress();
 setInterval(()=>{if(document.hidden)return;const ch=partOf()!==partNow;if(ch)dress();if(view==='home'&&(ch||mins()%10===0)&&!openRow&&!rec&&!document.querySelector('dialog[open]')&&$('toast').hidden&&!document.querySelector('.more[open]'))home()},60000);
+function jarSVG(f){ // 猫头玻璃罐，f＝0 到 1，金币有多高
+  f=Math.max(0,Math.min(1,f));const top=r2(112-f*74);let c='';
+  if(f>0)for(let y=108,r=0;y>top-2;y-=9,r++)for(let x=14+(r%2)*9;x<112;x+=18)c+=`<ellipse cx="${x}" cy="${y}" rx="10.500" ry="6.500" fill="${(x+r)%4?'#ffc845':'#ffd873'}" stroke="#d98e1f" stroke-width="1.800"/>`;
+  return`<svg viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="jc"><path d="M14 44L16 14q1-5 6-2l20 13q18-4 36 0l20-13q5-3 6 2l2 30q8 14 8 32c0 26-18 38-54 38S6 102 6 76q0-18 8-32z"/></clipPath></defs><g clip-path="url(#jc)"><path d="M0 0h120v120H0z" fill="#fff" opacity=".3"/>${c}<path d="M0 0h120v120H0z" fill="#fff" opacity=".12"/></g><path d="M14 44L16 14q1-5 6-2l20 13q18-4 36 0l20-13q5-3 6 2l2 30q8 14 8 32c0 26-18 38-54 38S6 102 6 76q0-18 8-32z" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M46 34h28" stroke="#3a2b3d" stroke-width="6" stroke-linecap="round"/><g class="jf"><ellipse cx="60" cy="71" rx="35" ry="21" fill="#fffaf2" opacity=".93"/><g fill="#3a2b3d"><circle cx="43" cy="68" r="4.500"/><circle cx="77" cy="68" r="4.500"/></g><path d="M56.500 73h7L60 77z" fill="#f0607f" stroke="#f0607f" stroke-width="2" stroke-linejoin="round"/><path d="M52 79q4 5 8 0 4 5 8 0" fill="none" stroke="#3a2b3d" stroke-width="2.800" stroke-linecap="round"/></g><path d="M18 62q-2 12 2 24" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".8"/></svg>`;
+}
+const jarFill=b=>{const g=jarGoal(),t=jarSum();return g?t/g.a:b&&b.aim>0?jarIn(today().slice(0,7))/b.aim:t>0?.5:0};
+function jarRoom(b){ // 坐在猫旁边的那个
+  const t=jarSum(),g=jarGoal();
+  return`<button class="jar" id="jar" aria-label="存钱罐，有 ${rm(t)}${g?`，目标 ${rm(g.a,0)}`:''}">${jarSVG(jarFill(b))}<span class="jtag">${t>0?rm(t,0):g?'放钱':'存钱罐'}</span></button>`;
+}
+function jarUI(){
+  const b=budget(),l=jar().slice().sort((p,q)=>q.d<p.d?-1:q.d>p.d?1:(q.t||0)-(p.t||0)),g=jarGoal(),ym=today().slice(0,7),rest=b?Math.round((b.aim-jarIn(ym))*100)/100:0;
+  $('j-pic').innerHTML=jarSVG(jarFill(b));$('j-sum').textContent=rm(jarSum());
+  $('j-go').textContent=g?'改目标':'定下来';$('j-gh').textContent=g?'目标':'要存到多少钱？';$('jarbox').classList.toggle('nog',!g);$('j-say').textContent=g?(jarSum()>=g.a?`${g.n||'目标'}存到了！`:`${g.n||'目标'} ${rm(g.a,0)}，还差 ${rm(g.a-jarSum(),0)}`):'';
+  $('j-c').innerHTML=(rest>=1?`<button type="button" data-ja="${rest}">${+ym.slice(5)}月的 <b>${rm(rest)}</b></button>`:'')+[10,50,100,500].map(n=>`<button type="button" data-ja="${n}">RM ${n}</button>`).join('');
+  $('j-l').innerHTML=l.length?`<h2>放过的</h2><ul class="list">${l.slice(0,60).map(x=>`<li><div class="row"><span><b>${x.a<0?'拿出来':x.o?'以前存下的':'放进去'}</b><small>${esc(dayName(x.d))}</small></span><strong>${x.a<0?'−':'+'}${rm(Math.abs(x.a))}</strong><button type="button" class="jx" data-jx="${esc(x.id)}" aria-label="删掉这笔">✕</button></div></li>`).join('')}</ul>`:'';
+}
+function openJar(){$('j-a').value='';$('j-o').checked=false;$('j-err').textContent='';const g=jarGoal();$('j-gn').value=g?.n||'';$('j-ga').value=g?.a||'';jarUI();$('jarbox').showModal()}
+function jarPut(sg){
+  const a=r2(Math.abs(parseFloat($('j-a').value.replace(/,/g,''))));if(!(a>0&&a<1e7)){$('j-err').textContent='先填多少钱。';return}
+  if(sg<0&&a>jarSum()+.004){$('j-err').textContent=`罐子里只有 ${rm(jarSum())}。`;return}
+  const b0=budget(),ym=today().slice(0,7),was=b0&&jarIn(ym)>=b0.aim-.5,x={id:'j'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),d:today(),t:Date.now(),a:sg*a};if(sg>0&&$('j-o').checked)x.o=1;
+  S.set.jar=[...jar(),x];save();$('j-a').value='';$('j-o').checked=false;$('j-err').textContent='';const full=sg>0&&!x.o&&b0&&b0.aim>0&&!was&&jarIn(ym)>=b0.aim-.5;jarUI();home();
+  const p=$('j-pic');p.classList.remove('drop');void p.offsetWidth;if(sg>0)p.classList.add('drop');snd(full?'win':sg>0?'coin':'back');$('j-say').textContent=full?`${+ym.slice(5)}月要存的都放进来了！`:sg>0?`放进去了 ${rm(a)}`:`拿出来 ${rm(a)}`;
+}
 function home(){
   const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t);
   let mood='sleep',label,num,say;
@@ -118,7 +146,7 @@ function home(){
   if(box()&&bk.err&&Date.now()-bk.bad>2592e5)card('☁️','自动备份超过 3 天没有成功。','<button data-go="set">去设置看</button>');
   if(S.set.rep!==lm&&S.tx.some(x=>x.d.slice(0,7)===lm))card('📖',`${mName(lm)}的猫猫报告好了。`,`<button data-rep="${lm}">看存了多少</button>`);
   const used=b?Math.max(0,Math.min(100,(1-b.poolLeft/b.pool)*100)):0;
-  $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
+  $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button>${jarRoom(b)}</header>
   <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
   ${b?`<div class="mon"><div><span>这个月剩</span><b>${rm(Math.max(0,b.poolLeft),0)}</b></div><div><span>今天花了</span><b>${rm(spent)}</b></div><div><span>要存</span><b>${rm(b.save,0)}</b></div><p class="bar" role="img" aria-label="这个月用了 ${Math.round(used)}%"><i style="width:${used}%"></i></p></div>`:''}${own.card}
   <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
@@ -639,6 +667,9 @@ $('m-f').onsubmit=e=>{e.preventDefault();const k=Math.round(+$('m-k').value);if(
 $('m-del').onclick=()=>{const x=mealEd;S.meals=S.meals.filter(y=>y.id!==x.id);save();$('meal').close();eat();toast('删掉了',()=>{S.meals.push(x);save();render()})};
 ['e-shot','e-pick'].forEach(i=>$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){$('bowl').close();toY(0);look(f)}});
 $('b-x').onclick=()=>$('bowl').close();
+$('j-x').onclick=()=>$('jarbox').close();
+$('j-f').onsubmit=e=>{e.preventDefault();jarPut(1)};$('j-out').onclick=()=>jarPut(-1);
+$('j-gf').onsubmit=e=>{e.preventDefault();const a=r2(parseFloat($('j-ga').value.replace(/,/g,'')))||0;S.set.jg=a>0?{n:$('j-gn').value.trim().slice(0,20),a}:null;save();jarUI();home();snd('ok');if(a>0){document.activeElement?.blur();$('jarbox').scrollTo({top:0})}$('j-gs').textContent=a>0?'目标定好了':'目标拿掉了';setTimeout(()=>$('j-gs').textContent='',2500)};
 $('k-f').onsubmit=async e=>{e.preventDefault();const v=$('k-i').value.trim(),o=$('k-err');if(!v){o.textContent='先贴上密钥。';return}o.textContent='';$('k-ok').disabled=true;$('k-ok').textContent='正在测试…';
   try{const r=await fetch(API+'models?pageSize=1',{headers:{'x-goog-api-key':v}});if(r.ok){try{localStorage.setItem(KK,v)}catch(_){}$('k-i').value='';eatErr='';eat();toast('可以拍照了')}else o.textContent=r.status===429?'Google 现在太忙，过一阵子再试。':'这个密钥不能用，看看有没有贴完整。'}catch(_){o.textContent='连不到 Google，看看网络再试一次。'}
   $('k-ok').disabled=false;$('k-ok').textContent='测试并保存'};
@@ -905,7 +936,7 @@ async function backup(loud){
 }
 async function findBackup(b){ // 找最新的一份目录
   for(let pg=1;pg<6;pg++){const r=await gh(b,'/issues?state=all&sort=updated&direction=desc&per_page=100&page='+pg);if(!r.ok)throw r;const a=await r.json(),i=a.find(x=>/^猫猫备份 目录 /.test(x.title));if(i)return{at:new Date(i.updated_at),o:await unpack(i.body)};if(a.length<100)break}return null}
-function mergeIn(n){const old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}
+function mergeIn(n){const old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set,jar:[...new Map([...jar(),...(Array.isArray(n.set?.jar)?n.set.jar:[])].map(x=>[x?.id,x])).values()]}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}
 async function getBack(f){
   const b=box();if(!b){toast('先连上面的 GitHub。');return}
   try{f=f||await findBackup(b);if(!f){toast('没有找到自动备份。');return}
@@ -961,6 +992,10 @@ document.addEventListener('click',e=>{
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
   else if(D.of){const{c,n,a,p}=often[+D.of];addMany([{d:today(),c,n,a,p}])}
   else if(b.id==='pig'){const w=['哼哼～','好痒～','开饭啦！'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd('pig');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
+  else if(b.id==='jar')openJar();
+  else if(D.jg)$('j-ga').value=D.jg;
+  else if(D.ja){$('j-a').value=D.ja;$('j-err').textContent=''}
+  else if(D.jx){const old=S.set.jar;S.set.jar=jar().filter(x=>x.id!==D.jx);save();jarUI();home();snd('back')}
   else if(D.bowl)openBowl(D.bowl);
   else if(D.ed)eatDay(+D.ed);
   else if(b.id==='cat'){const w=['喵～','喵呜～','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd('meow');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
