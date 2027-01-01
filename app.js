@@ -658,7 +658,7 @@ document.addEventListener('change',e=>{if(e.target.matches('.bill')){const f=[..
 /* ---- 操作按钮 / Siri：捷径把话放进自己的私人 GitHub repo，app 打开时收进来 ---- */
 const GK='meow-inbox',GH='https://api.github.com/repos/';
 const box=()=>{try{return JSON.parse(localStorage.getItem(GK))}catch(e){return null}};
-const gh=(b,path,o={})=>fetch(GH+b.r+path,{cache:'no-store',...o,headers:{Authorization:'Bearer '+b.k,Accept:'application/vnd.github+json'}});
+const gh=(b,path,o={})=>fetch(GH+b.r+path,{cache:'no-store',...o,headers:{Authorization:'Bearer '+b.k,Accept:o.raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});
 const IN=/reload|cash in|incoming|top[- ]?up|receiv|refund|cash ?back|credited|you earned|tambah nilai|terima|收到|充值|退款/i,OUT=/\bpaid\b|payment|transfer(red)?\b.*\bto\b|deducted|charged|bayar|toll|parking|付款|支付/i;
 // 本地常见商家，比 KEYS 先看。英文要整个字才算，不然 Nasir 会变成 nasi
 const SHOPS=[['food',/grab ?food|food ?panda|shopee ?food|pizza|domino'?s|subway|marrybrown|texas chicken|secret recipe|old ?town|gigi coffee|luckin|chagee|mixue|family ?mart|hawker|bistro|noodles?|burger|sushi|bubble tea|dessert/i],['go',/petronas|petron|shell|caltex|bhp(etrol)?|rapidkl|rapid ?penang|ktmb?|airasia|malaysia airlines|batik air|plus highway|touch ?n ?go rfid|car ?park|carwash|tyres?|workshop/i],['bill',/tnb|tenaga nasional|pba(pp)?|air selangor|unifi|telekom|maxis|hotlink|celcom(digi)?|digi|u ?mobile|yes 4g|astro|time internet|indah water|insurance|prudential|aia|great eastern/i],['daily',/99 ?speedmart|speedmart|giant|econsave|tesco|village grocer|jaya grocer|sunshine|kk ?(super)?mart|mini ?market|supermarket|hypermarket|pasaraya|mart|caring|big pharmacy|alpro|aa pharmacy|hospital|dental|optical|optician|fitness/i],['shop',/eco-?shop|ikea|h&m|padini|cotton on|brands outlet|popular|decathlon|machines|hardware|lazada|tiktok shop|taobao/i],['shop',/golden screen|mbo|karaoke|arcade|playstation|nintendo|steam|youtube/i]];
@@ -730,6 +730,26 @@ $('o-copy').onclick=()=>{const x=oweX,eq=Math.abs(x.a-x.aa.f/x.aa.n)<.02&&x.aa.n
 $('o-edit').onclick=()=>{$('owe').close();openAA(oweX)};
 $('o-end').onclick=()=>{const x=oweX,o=owe(x);$('owe').close();const fin=setTx(x.id,y=>({...y,aa:{...y.aa,z:1}}));S.tx=[...S.tx,{id:Date.now().toString(36)+'w',d:today(),t:Date.now(),a:o,c:x.c,n:((x.n||cat(x.c)[1])+'（没还）').slice(0,60),p:x.p}];fin(`不等了，${rm(o)} 算今天花的`)};
 let pulling=false;
+// 操作按钮录的音：在 voice/ 里，给 Gemini 听完就记下，再删掉
+let voiceWait=0;
+async function voices(b){
+  const add=[],done=[];if(!key()||Date.now()<voiceWait)return{add,done};
+  const r=await gh(b,'/contents/voice');if(!r.ok)return{add,done};
+  const fs=(await r.json()).filter(f=>f.type==='file'&&/\.(m4a|mp4|aac|wav|caf|mp3)$/i.test(f.name)).slice(0,10);
+  for(const f of fs){const id='v'+f.sha,path='/contents/voice/'+encodeURIComponent(f.name);
+    if(S.got.includes(id)){done.push([path,f.sha]);continue}
+    try{
+      const c=await gh(b,'/commits?per_page=1&path='+encodeURIComponent('voice/'+f.name)),t=new Date((c.ok&&(await c.json())[0]?.commit?.committer?.date)||Date.now());
+      const q=await gh(b,path,{raw:1});if(!q.ok)throw q;const blob=await q.blob();let w;
+      try{w=await Promise.race([toWav(blob),new Promise((_,no)=>setTimeout(()=>no(1),9e3))])}catch(e){S.wait.push({id:'w'+id,s:'这段录音打不开',t:+t});S.got=[...S.got,id].slice(-300);done.push([path,f.sha]);continue}
+      const j=w.peak<.008?{text:''}:await ask([{text:HEAR},{inline_data:{mime_type:'audio/wav',data:w.data}}],['gemini-flash-lite-latest','gemini-3.5-flash-lite','gemini-flash-latest'],2e4);
+      const txt=String(j.text||'').trim().slice(0,250),h=txt?await listenAI(txt,t):{items:[],miss:''};
+      S.got=[...S.got,id].slice(-300);done.push([path,f.sha]);add.push(...h.items);
+      if(!h.items.length)S.wait.push({id:'w'+id,s:txt||'这段录音没听到声音',t:+t});else if(h.miss&&known(h.miss))S.wait.push({id:'w'+id,s:h.miss,t:+t});
+    }catch(e){voiceWait=Date.now()+6e4;break} // Gemini 或网络不行，录音留着，一分钟后再试
+  }
+  return{add,done};
+}
 async function pull(loud,quiet){
   const b=box();if(!b||pulling||!navigator.onLine)return;pulling=true;
   try{
@@ -744,12 +764,14 @@ async function pull(loud,quiet){
       const h=await listenAI(txt,t);add.push(...h.items);
       if(!h.items.length)S.wait.push({id:'w'+no,s:txt,t:+t});else if(h.miss&&(foodOf(h.miss)||KEYS.some(k=>k[1].test(h.miss))))S.wait.push({id:'w'+no,s:h.miss,t:+t});
     }
-    if(add.length){sayFor=null;addMany(add,add.every(x=>x.s==='tng')?'TNG：':add.every(x=>x.s)?'自动：':'语音：')}else if(done.length){save();if(!$('add').open&&view!=='set')render()}else if(loud)toast('连上了，目前没有新的语音');
+    const V=await voices(b).catch(()=>({add:[],done:[]}));add.push(...V.add);
+    if(add.length){sayFor=null;addMany(add,add.every(x=>x.s==='tng')?'TNG：':add.every(x=>x.s)?'自动：':'语音：')}else if(done.length||V.done.length){save();if(!$('add').open&&view!=='set')render()}else if(loud)toast('连上了，目前没有新的语音');
+    if(storageOK)for(const[p,sha]of V.done)await gh(b,p,{method:'DELETE',body:JSON.stringify({message:'done',sha})}).catch(()=>{});
     if(storageOK)for(const no of done)await gh(b,'/issues/'+no,{method:'PATCH',body:'{"state":"closed"}'}).catch(()=>{});
   }catch(e){if(loud)toast('连不到 GitHub，看看网络。')}finally{pulling=false}
   backup();
 }
-function boxUI(){const b=box();$('g-in').hidden=!!b;$('g-on').hidden=!b;if(b){$('g-url').textContent=GH+b.r+'/issues';$('g-auth').textContent='Bearer '+b.k}}
+function boxUI(){const b=box();$('g-in').hidden=!!b;$('g-on').hidden=!b;if(b){$('g-url').textContent=GH+b.r+'/issues';$('g-auth').textContent='Bearer '+b.k;$('g-vurl').textContent=GH+b.r+'/contents/voice/';const o=$('g-vst');o.textContent='';gh(b,'/contents').then(async r=>{const m=r.ok?'':String((await r.json().catch(()=>({}))).message||'');o.textContent=r.ok||/empty/i.test(m)?'录音的权限开好了。':'录音的权限还没开：GitHub token 要加 Contents，Read and write。'}).catch(()=>{})}}
 $('g-f').onsubmit=async e=>{e.preventDefault();const o=$('g-err'),r=$('g-r').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),k=$('g-k').value.trim();
   if(!/^[\w.-]+\/[\w.-]+$/.test(r)){o.textContent='repo 要写成 名字/maomao-inbox。';return}if(!k){o.textContent='先贴上 token。';return}
   o.textContent='';$('g-ok').disabled=true;
@@ -883,5 +905,5 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const look=()=>{if(!document.hidden)r?.update().catch(()=>{})};document.addEventListener('visibilitychange',look);setInterval(look,60000)}).catch(()=>{});
   try{if(sessionStorage.getItem('meow-new')){sessionStorage.removeItem('meow-new');toast('已经更新到新版')}}catch(e){}
 }
-if(location.hostname==='127.0.0.1')window.__t={listenAI,SND,ac:()=>AC&&AC.state,paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
+if(location.hostname==='127.0.0.1')window.__t={pull,listenAI,SND,ac:()=>AC&&AC.state,paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
 }
