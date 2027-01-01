@@ -86,19 +86,44 @@ function history(){
   const ql=q.trim().toLowerCase();
   const tx=S.tx.filter(x=>(ql||x.d.slice(0,7)===hm)&&(!fc||x.c===fc)&&(!ql||(x.n+' '+cat(x.c)[1]+' '+(x.p||'')).toLowerCase().includes(ql))).sort(byTime);
   const days={};tx.forEach(x=>(days[x.d]??=[]).push(x));
-  $('hlist').innerHTML=(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a,x=>x.a))}</span></h3><ul class="list">${a.map(row).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
+  let tip=1;try{tip=!localStorage.getItem('meow-tip')}catch(e){}
+  $('hlist').innerHTML=(tip&&tx.length?'<p class="note">记录往右滑，可以改或删。</p>':'')+(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a,x=>x.a))}</span></h3><ul class="list">${a.map(row).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
 }
 function bars(arr,ym,f,col,line,unit){
   const n=dim(ym),v=Array.from({length:n},(_,i)=>{const d=ym+'-'+pad(i+1);return sum(arr.filter(x=>x.d===d),f)}),m=Math.max(line||0,...v,1);
   return`<div class="bars" style="--c:${col}">${line?`<u style="bottom:${line/m*100}%"></u>`:''}${v.map((x,i)=>`<i title="${i+1}日 ${Math.round(x)}" style="height:${x?Math.max(2,x/m*100):0}%"></i>`).join('')}</div><div class="ax"><span>1日</span><span>最高一天 ${unit(Math.max(...v))}</span><span>${n}日</span></div>`;
 }
+/* ---- 猫猫图表 ---- */
+let wk=0,wm='a',pick='';
+const COAT=[['#f08a24','#c96a10'],['#fff','#f08a24'],['#6d5c72','#4a3b4d']];
+function longCat(x,h,i,mood){ // 花得越多，猫越长
+  const g=226,t=g-h,[a,b]=COAT[i%3],ink=i%3===2?'#fff':'#3a2b3d',eye=mood==='over'?`<circle cx="${x-7}" cy="${t+19}" r="4" fill="#fff"/><circle cx="${x+7}" cy="${t+19}" r="4" fill="#fff"/><circle cx="${x-7}" cy="${t+19}" r="1.600" fill="#3a2b3d"/><circle cx="${x+7}" cy="${t+19}" r="1.600" fill="#3a2b3d"/><ellipse cx="${x}" cy="${t+28}" rx="2" ry="2.600" fill="${ink}"/>`:`<g class="bk" style="transform-origin:${x}px ${t+19}px;animation-delay:${i*.7}s"><circle cx="${x-7}" cy="${t+19}" r="2.200" fill="${ink}"/><circle cx="${x+7}" cy="${t+19}" r="2.200" fill="${ink}"/></g><path d="M${x-4} ${t+25}q2 3 4 0q2 3 4 0" fill="none" stroke="${ink}" stroke-width="1.500" stroke-linecap="round"/>`;
+  let st='';for(let y=t+46;y<g-16;y+=17)st+=`<path d="M${x-14} ${y}h8M${x+14} ${y}h-8" stroke="${b}" stroke-width="4" stroke-linecap="round"/>`;
+  return`<path class="wag" style="transform-origin:${x+10}px ${g-7}px;animation-delay:${-i*.4}s" d="M${x+10} ${g-7}q15 1 12-17" fill="none" stroke="${b}" stroke-width="6" stroke-linecap="round"/><rect x="${x-14}" y="${t+14}" width="28" height="${Math.max(20,g-t-14)}" rx="13" fill="${a}"/>${st}<ellipse cx="${x-7}" cy="${g-3}" rx="7" ry="4.500" fill="${a}"/><ellipse cx="${x+7}" cy="${g-3}" rx="7" ry="4.500" fill="${a}"/><path d="M${x-17} ${t+16}l-1-15 12 8zM${x+17} ${t+16}l1-15-12 8z" fill="${b}" stroke="${b}" stroke-width="2" stroke-linejoin="round"/><ellipse cx="${x}" cy="${t+20}" rx="19" ry="14.500" fill="${a}"/>${eye}<path d="M${x-1.500} ${t+23}h3l-1.500 1.500z" fill="#f0607f" stroke="#f0607f"/>`}
+function napCat(x,i){const[a,b]=COAT[i%3],ink=i%3===2?'#fff':'#3a2b3d';return`<ellipse cx="${x+3}" cy="216" rx="19" ry="10" fill="${a}"/><path d="M${x-17} 212l-1-10 8 5zM${x-3} 209l4-8 2 9z" fill="${b}" stroke="${b}" stroke-linejoin="round"/><ellipse cx="${x-8}" cy="215" rx="11" ry="8.500" fill="${a}"/><path d="M${x-14} 215q2 2 4 0M${x-6} 215q2 2 4 0" fill="none" stroke="${ink}" stroke-width="1.500" stroke-linecap="round"/><text class="nz" x="${x-20}" y="199">z</text>`}
+function weekCats(){
+  const t=today(),m=parse(t);m.setDate(m.getDate()-(m.getDay()+6)%7+wk*7);
+  const ds=Array.from({length:7},(_,i)=>{const d=new Date(m);d.setDate(d.getDate()+i);return ymd(d)}),eatM=wm==='k',arr=eatM?S.meals:S.tx,f=eatM?x=>x.k:x=>x.a,val=d=>sum(arr.filter(x=>x.d===d),f),v=ds.map(val);
+  const b=budget(),lim=eatM?S.set.kcal||0:b?b.allow:0,mx=Math.max(lim*1.05,...v,1),tot=sum(v,x=>x),pv=sum(ds.map(d=>{const q=parse(d);q.setDate(q.getDate()-7);return val(ymd(q))}),x=>x),H=x=>46+x/mx*132,u=x=>eatM?Math.round(x).toLocaleString()+' kcal':rm(x);
+  if(!ds.includes(pick))pick=ds.includes(t)?t:ds[v.indexOf(Math.max(...v))];
+  const s1=parse(ds[0]),s2=parse(ds[6]),n=arr.filter(x=>x.d===pick).length,ly=226-H(lim);
+  return`<div class="seg" role="group"><button data-wm="a" aria-pressed="${!eatM}">花费</button><button data-wm="k" aria-pressed="${eatM}">卡路里</button></div>
+  <div class="mnav"><button data-wk="-1" aria-label="上个星期">‹</button><h1>${wk?`${s1.getMonth()+1}月${s1.getDate()}日 - ${s2.getMonth()+1}月${s2.getDate()}日`:'这个星期'}</h1><button data-wk="1" aria-label="下个星期" ${wk>=0?'disabled':''}>›</button></div>
+  <p class="big">${eatM?Math.round(tot).toLocaleString()+' <small>kcal</small>':rm(tot)}</p>
+  <p>${pv?(Math.abs(tot-pv)<.01?'跟上星期一样。':`比上星期${tot>pv?'多':'少'} ${u(Math.abs(tot-pv))}${wk?'':'，这星期还没完'}。`):tot?(eatM?'吃得越多，猫越长。':'花得越多，猫越长。'):'这星期还没有记录，猫都在睡觉。'}</p>
+  <svg class="wk" viewBox="0 0 364 254" role="img" aria-label="每天的猫猫图表：${ds.map((d,i)=>week1(d)+' '+u(v[i])).join('，')}"><path d="M0 226.500h364" stroke="var(--ink)" stroke-width="2"/>${lim?`<path d="M0 ${ly}h364" stroke="var(--ink)" stroke-width="1.500" stroke-dasharray="4 5" opacity=".5"/>`:''}<clipPath id="wc"><path d="M0-30h364v258H0z"/></clipPath><g clip-path="url(#wc)">${ds.map((d,i)=>{const x=26+i*52;return d>t&&!v[i]?`<circle cx="${x}" cy="219" r="3" fill="var(--mut)" opacity=".5"/>`:`<g class="up" style="animation-delay:${i*.05}s">${v[i]?longCat(x,H(v[i]),i,lim&&v[i]>lim+.01?'over':''):napCat(x,i)}</g>`}).join('')}</g>${ds.map((d,i)=>{const x=26+i*52;return`${v[i]?`<text x="${x}" y="${226-H(v[i])-7}" class="val">${Math.round(v[i]).toLocaleString()}</text>`:''}<text x="${x}" y="246" class="wd${d===pick?' on':''}">${d===t?'今天':week1(d)}</text><rect x="${x-26}" y="0" width="52" height="254" fill="transparent" data-day="${d}"/>`}).join('')}</svg>
+  <p class="day1"><b>${dayName(pick)}</b> ${u(val(pick))}${n?`，${n} ${eatM?'餐':'笔'}`:''}</p>${lim?`<p class="note">虚线是${eatM?'你设的参考数':'现在每天可以花的数目'}，超过的猫会吓到。</p>`:''}`}
+const week1=d=>'周'+'日一二三四五六'[parse(d).getDay()];
+function ringCat(by,tot,bad){ // 花在哪里：猫脸圆环
+  const r=74,C=2*Math.PI*r;let o=0;
+  return`<svg class="ring2" viewBox="0 0 220 214" role="img" aria-label="各类别的比例"><path d="M36 74L34 14q1-7 8-3l42 32z" fill="#4a3b4d"/><path d="M184 74l2-60q-1-7-8-3l-42 32z" fill="#f08a24"/><path d="M48 50l-2-22 20 15zM172 50l2-22-20 15z" fill="#ffa9b8"/><circle cx="110" cy="116" r="62" fill="#fff"/>${by.map(([c,v])=>{const l=v/tot*C,g=by.length>1?Math.min(3,l*.3):0,e=`<circle cx="110" cy="116" r="${r}" fill="none" stroke="${c[2]}" stroke-width="28" stroke-dasharray="${l-g} ${C-l+g}" stroke-dashoffset="${-o}" transform="rotate(-90 110 116)"/>`;o+=l;return e}).join('')}${bad?'<circle cx="88" cy="108" r="9" fill="#fff" stroke="#3a2b3d" stroke-width="3"/><circle cx="132" cy="108" r="9" fill="#fff" stroke="#3a2b3d" stroke-width="3"/><circle cx="88" cy="108" r="3" fill="#3a2b3d"/><circle cx="132" cy="108" r="3" fill="#3a2b3d"/><ellipse cx="110" cy="137" rx="5" ry="6" fill="#3a2b3d"/>':'<g class="bk" style="transform-origin:110px 108px"><ellipse cx="88" cy="108" rx="5.500" ry="7" fill="#3a2b3d"/><ellipse cx="132" cy="108" rx="5.500" ry="7" fill="#3a2b3d"/></g><path d="M100 130q5 6 10 0q5 6 10 0" class="ln"/>'}<path d="M106 121h8l-4 5z" fill="#f0607f" stroke="#f0607f" stroke-width="2" stroke-linejoin="round"/><path d="M62 118l16 3M62 130l16-2M158 118l-16 3M158 130l-16-2" class="ln" style="stroke-width:2"/></svg>`}
 function stats(){
   const ym=month,tx=S.tx.filter(x=>x.d.slice(0,7)===ym),tot=sum(tx,x=>x.a),cur=ym===today().slice(0,7),b=cur?budget():null,s=S.set;
   const by=CATS.map(c=>[c,sum(tx.filter(x=>x.c===c[0]),x=>x.a)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
     const can=b?b.save+b.poolLeft:0;
-  $('stats').innerHTML=monthNav(ym,'s')+`<p class="lab">这个月花了</p><p class="big">${rm(tot)}</p>`+
+  $('stats').innerHTML=weekCats()+'<div class="gap"></div>'+monthNav(ym,'s').replace(/h1/g,'h2')+(tot?ringCat(by,tot,b&&b.poolLeft<0):'')+`<p class="lab">这个月花了</p><p class="big">${rm(tot)}</p>`+
   (b?`<div class="save"><div><span>现在还保得住的存款</span><b>${rm(Math.max(0,Math.min(can,b.save)),0)}</b></div><div class="meter"><i style="width:${b.save?Math.max(0,Math.min(100,can/b.save*100)):0}%"></i></div><p>${can>=b.save?`目标 ${rm(b.save,0)}，目前没有动到。这个月还能花 ${rm(b.poolLeft)}。`:`目标 ${rm(b.save,0)}，已经用掉了 ${rm(b.save-can)}。`}${b.part?' 第一个月按剩下的天数算。':''}</p></div>`:'')+
-  (tot?`<h2>每天花多少</h2>${bars(S.tx,ym,x=>x.a,'var(--hot)',b?b.pool/(b.part?dim(ym)-+s.start.slice(8)+1:dim(ym)):0,x=>rm(x,0))}${b?'<p class="note">横线是平均每天可以花的数目。</p>':''}<h2>花在哪里</h2><ul class="cats">${by.map(([c,v])=>`<li><span>${c[1]}</span><span class="track"><i style="width:${v/by[0][1]*100}%;background:${c[2]}"></i></span><b>${rm(v)}</b></li>`).join('')}</ul>`:'<p class="empty">这个月还没有花钱的记录。</p>');
+  (tot?`<h2>花在哪里</h2><ul class="cats">${by.map(([c,v])=>`<li><span>${c[1]}</span><span class="track"><i style="width:${v/by[0][1]*100}%;background:${c[2]}"></i></span><b>${rm(v)}</b></li>`).join('')}</ul><h2>每天花多少</h2>${bars(S.tx,ym,x=>x.a,'var(--hot)',b?b.pool/(b.part?dim(ym)-+s.start.slice(8)+1:dim(ym)):0,x=>rm(x,0))}${b?'<p class="note">横线是平均每天可以花的数目。</p>':''}`:'<p class="empty">这个月还没有花钱的记录。</p>');
 }
 function plan(){
   const inc=+$('s-inc').value||0,fx=+$('s-fix').value||0,sl=$('s-save'),max=Math.max(0,Math.floor((inc-fx)/50)*50);
@@ -107,8 +132,39 @@ function plan(){
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
 function settings(){boxUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
-function render(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'));({home,history,stats,eat,set:settings})[view]()}
-function go(v){view=v;render();scrollTo(0,0)}
+const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
+function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
+function render(){show();VIEWS[view]()}
+function go(v,ready){const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;ready?show():render();scrollTo(0,0);if(!ready&&a!==b){const e=$(v),c=v==='set'||b>a?'from-r':'from-l';e.classList.add(c);setTimeout(()=>e.classList.remove(c),260)}}
+
+/* ---- 手势：左右滑换页；记录往右滑出现改和删 ---- */
+let openRow=null;
+function closeRow(){if(!openRow)return;const li=openRow,b=li.querySelector('.row');openRow=null;b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>li!==openRow&&li.querySelector('.acts')?.remove(),190)}
+function acts(li){if(li.querySelector('.acts'))return;const b=li.querySelector('.row'),d=document.createElement('div');d.className='acts';const k=b.dataset.edit?'tx':'meal',id=b.dataset.edit||b.dataset.meal;[['改','edit'],['删','del']].forEach(([t,c])=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=e=>{e.stopPropagation();closeRow();const o=(k==='tx'?S.tx:S.meals).find(y=>y.id===id);if(!o)return;if(c==='del')kill(k,o);else k==='tx'?openAdd(o):openMeal(o)};d.append(x)});li.prepend(d)}
+function kill(k,o){const f=k==='tx'?'tx':'meals';S[f]=S[f].filter(y=>y.id!==o.id);save();render();toast('删掉了',()=>{S[f].push(o);save();render()})}
+document.querySelector('main').addEventListener('touchstart',e=>{
+  if(e.touches.length>1||e.target.closest('input,textarea,.chips.scroll,#talk'))return;
+  const T=e.target,x0=e.touches[0].clientX,y0=e.touches[0].clientY,t0=Date.now(),main=document.querySelector('main'),W=main.clientWidth,cur=$(view),btn=T.closest('.acts')||x0<32?null:T.closest('main .row'),li=btn?.closest('li'),was=li&&li===openRow;
+  let mode='',dx=0,nx=null,side=0;
+  if(openRow&&!was&&!T.closest('.acts')){closeRow()}
+  const near=d=>{const i=TABS.indexOf(view);return view==='set'?(d<0?'home':null):TABS[i+d]||null};
+  const place=()=>{const d=dx<0?1:-1,v=near(d);if(side!==d){nx?.classList.remove('peek');if(nx)nx.hidden=true;side=d;nx=v?$(v):null;if(nx){VIEWS[v]();nx.hidden=false;nx.classList.add('peek');nx.style.left=main.getBoundingClientRect().left+'px';nx.style.width=W+'px'}}
+    const m=nx?dx:dx*.25;cur.style.transform=`translateX(${m}px)`;if(nx)nx.style.transform=`translateX(${m+side*W}px)`};
+  const move=e=>{
+    const c=e.touches[0];dx=c.clientX-x0;const dy=c.clientY-y0;
+    if(!mode){if(Math.hypot(dx,dy)<9)return;if(Math.abs(dx)<Math.abs(dy)*1.3){off();return}mode=li&&(dx>0||was)?'row':'page';if(mode==='row'){acts(li);btn.style.transition='none'}else{closeRow();cur.classList.add('drag')}}
+    if(e.cancelable)e.preventDefault();
+    if(mode==='row'){const m=Math.max(0,(was?144:0)+dx);btn.style.transform=`translateX(${m>144?144+(m-144)*.2:m}px)`}else place()};
+  const off=()=>{T.removeEventListener('touchmove',move);T.removeEventListener('touchend',end);T.removeEventListener('touchcancel',end)};
+  const end=e=>{off();
+    if(mode==='row'){const o=(was?144:0)+dx>60;btn.style.transition='transform .18s';if(o){openRow=li;btn.style.transform='translateX(144px)';try{localStorage.setItem('meow-tip','1')}catch(_){}}else{openRow=li;closeRow()}return}
+    if(mode!=='page'){if(was&&e.type==='touchend'){e.preventDefault();closeRow()}return}
+    const fast=Math.abs(dx)/(Date.now()-t0)>.45&&Math.abs(dx)>30,ok=nx&&e.type==='touchend'&&(fast||Math.abs(dx)>W*.3),to=nx?.id,n=nx;
+    [cur,n].forEach(x=>x&&(x.style.transition='transform .22s ease-out'));cur.style.transform=ok?`translateX(${-side*W}px)`:'';if(n)n.style.transform=ok?'translateX(0)':`translateX(${side*W}px)`;
+    setTimeout(()=>{[cur,n].forEach(x=>{if(x){x.style.transition=x.style.transform=x.style.left=x.style.width='';x.classList.remove('peek','drag')}});if(ok)go(to,true);else show()},230)};
+  T.addEventListener('touchmove',move,{passive:false});T.addEventListener('touchend',end);T.addEventListener('touchcancel',end);
+},{passive:true});
+document.addEventListener('scroll',()=>openRow&&closeRow(),{passive:true});
 
 /* ---- 提示 ---- */
 let tt,undoFn,petT,petN=0;
@@ -431,6 +487,7 @@ function clean(j){
 
 /* ---- 事件 ---- */
 document.addEventListener('click',e=>{
+  const dy=e.target.closest?.('[data-day]');if(dy){pick=dy.dataset.day;const y=scrollY;stats();document.querySelector('.wk').classList.add('still');scrollTo(0,y);return}
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.go)go(D.go);
   else if(D.edit){const x=S.tx.find(y=>y.id===D.edit);if(x)openAdd(x)}
@@ -439,6 +496,8 @@ document.addEventListener('click',e=>{
   else if(D.c){c0=D.c;form()}
   else if(D.p){pay=D.p;form()}
   else if(D.f!==undefined){$('f-n').value=D.f;if(!$('f-a').value)$('f-a').value=D.a;sugg();after()}
+  else if(D.wm){wm=D.wm;stats()}
+  else if(D.wk){wk+=+D.wk;stats()}
   else if(D.meal){const x=S.meals.find(y=>y.id===D.meal);if(x)openMeal(x)}
   else if(D.again){const x=S.meals.find(y=>y.id===D.again);if(x)addMeal({n:x.n,k:x.k,b:x.b})}
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
