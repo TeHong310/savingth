@@ -34,6 +34,7 @@
 <p class="note">填在这里的，付钱时不用再记一次。</p>
 <h2>每月想存多少</h2><input id="s-save" type="range" min="0" max="2000" step="50" aria-label="每月想存多少"><div id="s-out"></div>
 <h2>卡路里</h2><label for="s-kcal">每天参考数（可以不填）</label><input id="s-kcal" type="number" inputmode="numeric" placeholder="kcal">
+<label>记吃的，顺便算卡路里</label><div class="seg" role="group" aria-label="记吃的，顺便算卡路里"><button type="button" data-ac="on">开</button><button type="button" data-ac="off">关</button></div><p class="note">常见食物用卫生部的数值，其他由 Gemini 估计。你改过的数目会记住。</p>
 <p id="s-err" class="err" role="alert"></p><button class="main">保存设定</button></form>
 <h2>自动记和自动备份（GitHub）</h2>
 <div id="g-in"><p class="note">要先有一个 Private 的 GitHub repo，和只能进这个 repo 的 token。</p><form id="g-f" novalidate><label for="g-r">repo</label><input id="g-r" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="名字/maomao-inbox"><label for="g-k">token</label><input id="g-k" type="password" autocomplete="off"><p id="g-err" class="err" role="alert"></p><button id="g-ok" class="main">测试并连接</button></form></div>
