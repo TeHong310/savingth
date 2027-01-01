@@ -570,7 +570,7 @@ async function tng(raw,t){ // 回：一笔 / null（不算花费）/ false（看
 // 银行 app 的通知。只记付出去的；收到钱、提款、还信用卡、reload TNG 都不算，不然会算两次
 async function bank(raw,t){
   const s=raw.replace(/\s*\n\s*/g,' | ').replace(/[ \t]+/g,' ').replace(/(avail(able)?|current|new|remaining)?\.?\s*(balance|bal|limit|baki)\b[^|.]{0,24}?(rm|myr)\s*[\d,.]+/ig,' ');
-  if(/\b(declined|unsuccessful|failed|rejected|cancelled|reversed|reversal|otp|tac|pending|statement|minimum payment|overdue)\b|\bdue (on|date|in)\b|approve (this|the|your)|to approve/i.test(s))return null;
+  if(/\b(declined|unsuccessful|failed|rejected|cancelled|reversed|reversal|otp|tac|pending|statement|minimum payment|overdue)\b|\bdue (on|date|in)\b|approve (this|the|your)|to approve|secure2u|secure verification|authori[sz]e (this|the|your)/i.test(s))return null;
   const done=/\bspent\b|charged|\bpaid\b|success|deducted|debited|transferred|purchase|transaction|payment of|telah|berjaya/i.test(s);
   if(!done||/withdraw|atm\b|pengeluaran/i.test(s))return null;
   if(/received|credited|refund|diterima|cash ?back/i.test(s)&&!/\bspent\b|charged|you(['’]?ve| have)? (just |successfully )*(paid|transferred)/i.test(s))return null;
