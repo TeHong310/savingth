@@ -25,7 +25,9 @@ let S={v:2,tx:[],meals:[],set:{},wait:[],got:[]};
 function migrate(j){const meals=Array.isArray(j.meals)?j.meals.slice():[],tx=[];for(const x of j.tx){const{k,o,...y}=x;if(k>0)meals.push({id:'m'+x.id,d:x.d,t:x.t||0,n:x.n||'食物',k});if(y.a>0)tx.push(y)}return{v:2,tx:j.set?.cv===2?tx:recat(tx),meals,set:{...j.set,cv:2},wait:Array.isArray(j.wait)?j.wait:[],got:Array.isArray(j.got)?j.got:[]}}
 let storageOK=true;
 try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.tx))S=migrate(j)}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true}catch(e){storageOK=false;toast('手机空间不够，没有存到。先去设置备份。')}}
+function snap(){const s=S.set,ym=today().slice(0,7),v=[s.income||0,s.fixed||0,s.save||0];if(s.income>0&&String(s.hist?.[ym])!==String(v))s.hist={...s.hist,[ym]:v}} // 每个月的薪水和目标，月报告用
+let bkT=0;
+function save(){snap();clearTimeout(bkT);bkT=setTimeout(()=>backup(),45e3);try{localStorage.setItem(KEY,JSON.stringify(S));storageOK=true}catch(e){storageOK=false;toast('手机空间不够，没有存到。先去设置备份。')}}
 
 /* ---- 薪水：EPF 11%，SOCSO 0.5%，EIS 0.2%，Lindung 0.75%，2027 PCB（单身） ---- */
 function takeHome(g,lind){
@@ -79,7 +81,7 @@ function home(){
   else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=b.left<.01?'今天的额度刚好用完。':mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
   const over=b&&b.left<-.004&&b.poolLeft>=0&&b.days>1;
   $('home').innerHTML=`<header class="hero ${mood}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set">设置</button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p><button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
-  ${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<div class="wt"><button data-wait="${esc(w.id)}">“${esc(w.s)}”</button><button data-nowait="${esc(w.id)}" aria-label="不要这句">不要</button></div>`).join('')}</div>`:''}
+  ${(ym=>S.set.rep!==ym&&S.tx.some(x=>x.d.slice(0,7)===ym)?`<div class="fix"><p>${mName(ym)}的猫猫报告好了。</p><button data-rep="${ym}">看存了多少</button></div>`:'')(lastYm())}${(k=>box()&&k.err&&Date.now()-k.bad>2592e5?`<div class="fix"><p>自动备份超过 3 天没有成功。</p><button data-go="set">去设置看</button></div>`:'')(bkGet())}${over?`<div class="fix"><p>是一次性的大件？可以从存款出，明天的额度就不会变少。</p><button id="cover">这 ${rm(-b.left)} 从存款出</button></div>`:b?.tookToday?`<div class="fix"><p>今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。</p><button id="uncover">取消</button></div>`:''}${S.wait.length?`<div class="fix"><p>用语音说的这几句没听懂，点一下补上：</p>${S.wait.map(w=>`<div class="wt"><button data-wait="${esc(w.id)}">“${esc(w.s)}”</button><button data-nowait="${esc(w.id)}" aria-label="不要这句">不要</button></div>`).join('')}</div>`:''}
   <dl class="facts"><div><dt>今天花了</dt><dd>${rm(spent)}</dd></div><div><dt>这个月剩</dt><dd>${b?rm(Math.max(0,b.poolLeft),0):'未设定'}</dd></div><div><dt>这个月要存</dt><dd>${b?rm(b.save,0):'未设定'}</dd></div></dl>
   <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`${tipOn('home')?'<p class="note">记录往左拉，可以改或删。</p>':''}<ul class="list">${tx.map(row).join('')}</ul>`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}`;
 }
@@ -125,17 +127,40 @@ function stats(){
   const ym=month,tx=S.tx.filter(x=>x.d.slice(0,7)===ym),tot=sum(tx,x=>x.a),cur=ym===today().slice(0,7),b=cur?budget():null,s=S.set;
   const by=CATS.map(c=>[c,sum(tx.filter(x=>x.c===c[0]),x=>x.a)]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);
     const can=b?b.save+b.poolLeft:0;
-  $('stats').innerHTML=weekCats()+'<div class="gap"></div>'+monthNav(ym,'s').replace(/h1/g,'h2')+(tot?ringCat(by,tot,b&&b.poolLeft<0):'')+`<p class="lab">这个月花了</p><p class="big">${rm(tot)}</p>`+
+  $('stats').innerHTML=weekCats()+'<div class="gap"></div>'+monthNav(ym,'s').replace(/h1/g,'h2')+(tot?ringCat(by,tot,b&&b.poolLeft<0):'')+`<p class="lab">这个月花了</p><p class="big">${rm(tot)}</p>${tot?`<button class="soft" data-rep="${ym}">看${mName(ym)}猫猫报告</button>`:''}`+
   (b?`<div class="save"><div><span>现在还保得住的存款</span><b>${rm(Math.max(0,Math.min(can,b.save)),0)}</b></div><div class="meter"><i style="width:${b.save?Math.max(0,Math.min(100,can/b.save*100)):0}%"></i></div><p>${can>=b.save?`目标 ${rm(b.save,0)}，目前没有动到。这个月还能花 ${rm(b.poolLeft)}。`:`目标 ${rm(b.save,0)}，已经用掉了 ${rm(b.save-can)}。`}${b.part?' 第一个月按剩下的天数算。':''}</p></div>`:'')+
   (tot?`<h2>花在哪里</h2><ul class="cats">${by.map(([c,v])=>`<li><span>${c[1]}</span><span class="track"><i style="width:${v/by[0][1]*100}%;background:${c[2]}"></i></span><b>${rm(v)}</b></li>`).join('')}</ul><h2>每天花多少</h2>${bars(S.tx,ym,x=>x.a,'var(--hot)',b?b.pool/(b.part?dim(ym)-+s.start.slice(8)+1:dim(ym)):0,x=>rm(x,0))}${b?'<p class="note">横线是平均每天可以花的数目。</p>':''}`:'<p class="empty">这个月还没有花钱的记录。</p>');
 }
+/* ---- 月底猫猫报告 ---- */
+const lastYm=()=>{const t=parse(today()),d=new Date(t.getFullYear(),t.getMonth()-1,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)},mName=ym=>+ym.slice(5)+'月';
+function report(ym){
+  const of=y=>S.tx.filter(x=>x.d.slice(0,7)===y),tx=of(ym),tot=sum(tx,x=>x.a),[Y,M]=ym.split('-').map(Number),pd=new Date(Y,M-2,1),py=pd.getFullYear()+'-'+pad(pd.getMonth()+1),pv=of(py),pt=sum(pv,x=>x.a);
+  const cur=ym===today().slice(0,7),s=S.set,[inc,fix,goal0]=s.hist?.[ym]||[s.income||0,s.fixed||0,s.save||0],n=dim(ym),st=s.start?.slice(0,7)===ym?+s.start.slice(8):1,sh=(n-st+1)/n;
+  const goal=goal0*sh,saved=(inc-fix)*sh-sum(tx.filter(x=>+x.d.slice(8)>=st),x=>x.a),hit=saved>=goal-.005,b=cur?budget():null;
+  const by=CATS.map(c=>{const f=a=>sum(a.filter(x=>x.c===c[0]),x=>x.a);return{c,v:f(tx),p:f(pv)}}).filter(x=>x.v).sort((a,z)=>z.v-a.v),big=tx.slice().sort((a,z)=>z.a-a.a)[0];
+  const cnt={};tx.forEach(x=>{if(x.n&&!/付款$/.test(x.n))(cnt[x.n]??=[]).push(x.a)});const fav=Object.entries(cnt).sort((a,z)=>z[1].length-a[1].length)[0];
+  const upto=cur?+today().slice(8):n,free=Math.max(0,upto-st+1-new Set(tx.map(x=>x.d)).size);
+  const up=pv.length&&!cur?by.filter(x=>x.v-x.p>=20).sort((a,z)=>z.v-z.p-a.v+a.p)[0]:null,aim=up||by.find(x=>x.c[0]==='shop'&&x.v>=50)||by.find(x=>x.c[0]==='food')||by[0];
+  const mood=cur?(b&&b.poolLeft<0?'over':'awake'):!inc?'awake':saved<0?'over':hit?'sleep':'awake';
+  const head=cur?['到今天花了',rm(tot),b?(b.poolLeft<0?`已经用到要存的钱 ${rm(-b.poolLeft)}。`:`还能花 ${rm(b.poolLeft)}，照样存得到 ${rm(b.save,0)}。`):'这个月还没完。']
+    :!inc?['一共花了',rm(tot),'填了薪水，就能看到存了多少。']
+    :saved<0?['这个月没有存到',rm(saved),`花的比薪水多，目标是 ${rm(goal,0)}。`]
+    :['这个月存了',rm(saved),hit?`目标 ${rm(goal,0)}，做到了！猫可以安心睡。`:`目标 ${rm(goal,0)}，还差 ${rm(goal-saved)}。`];
+  $('r-h').textContent=mName(ym)+'猫猫报告';
+  $('r-b').innerHTML=`<div class="rp"><div class="rc1">${catSVG(mood).replace(/"cb"/g,'"rb"').replace(/"ch"/g,'"rh"').replace(/#cb\)/g,'#rb)').replace(/#ch\)/g,'#rh)')}</div><p class="lab">${head[0]}</p><p class="big">${head[1]}</p><p>${head[2]}</p></div>
+  <ul class="rl">${cur?'':`<li><span>一共花了</span><b>${rm(tot)}</b></li>`}${!cur&&pv.length?`<li><span>比${mName(py)}</span><b>${Math.abs(tot-pt)<.01?'一样':(tot>pt?'多 ':'少 ')+rm(Math.abs(tot-pt))}</b></li>`:''}${big?`<li><span>最大一笔<small>${esc(big.n||cat(big.c)[1])}</small></span><b>${rm(big.a)}</b></li>`:''}${fav&&fav[1].length>2?`<li><span>最常去<small>${esc(fav[0])}，${fav[1].length} 次</small></span><b>${rm(sum(fav[1],x=>x))}</b></li>`:''}<li><span>没花钱的日子</span><b>${free} 天</b></li></ul>
+  <h2>花最多的</h2><ul class="cats">${by.slice(0,3).map(x=>`<li><span>${x.c[1]}</span><span class="track"><i style="width:${x.v/by[0].v*100}%;background:${x.c[2]}"></i></span><b>${rm(x.v)}</b></li>`).join('')}</ul>
+  ${aim?`<p class="tip1">${up?`「${up.c[1]}」比${mName(py)}多了 ${rm(up.v-up.p)}。`:''}${cur?'接下来':'下个月'}「${aim.c[1]}」少花一成，大约多存 <b>${rm(aim.v*.1,0)}</b>。</p>`:''}${!cur&&inc?'<p class="note">存了多少，是照你填的到手薪水减掉固定开支和记录来算。没记到的花费不在里面。</p>':''}`;
+  $('rep').showModal();$('rep').scrollTop=0;if(!cur&&S.set.rep!==ym&&ym===lastYm()){S.set.rep=ym;save();render()}
+}
+$('r-x').onclick=()=>$('rep').close();
 function plan(){
   const inc=+$('s-inc').value||0,fx=+$('s-fix').value||0,sl=$('s-save'),max=Math.max(0,Math.floor((inc-fx)/50)*50);
   sl.max=max||2000;sl.disabled=!max;
   const sv=Math.min(+sl.value,max||2000),free=inc-fx-sv;
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
-function settings(){boxUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
+function settings(){boxUI();bkUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
 function render(){show();VIEWS[view]()}
@@ -318,8 +343,8 @@ function addMany(a,from='',note=''){
   const was=budget(),ids=[],old=S.tx.slice();let joined=0;
   a=a.filter(x=>{ // TNG 通知和自己说的是同一笔，就合起来
     const y=x.ap?null:S.tx.find(y=>!!y.s!==!!x.s&&!y.ap&&y.d===x.d&&Math.abs(y.a-x.a)<.005&&Math.abs(y.t-(x.t||Date.now()))<18e5&&(x.s||y.s));
-    if(!y)return true;const mine=x.s?y:x;joined++;S.tx=S.tx.map(z=>z===y?{...z,n:mine.n||z.n,c:mine.n?mine.c:z.c,p:'TNG eWallet',s:'tng',...(mine.m?{m:mine.m}:{})}:z);return false});
-  if(!a.length){save();if($('say').open)$('say').close();render();toast(from+'跟 TNG 那笔是同一笔，合起来了',()=>{S.tx=old;save();render()});return}
+    if(!y)return true;const mine=x.s?y:x;joined++;S.tx=S.tx.map(z=>z===y?{...z,n:mine.n||z.n,c:mine.n?mine.c:z.c,p:(x.s?x:y).p,s:(x.s?x:y).s,...(mine.m?{m:mine.m}:{})}:z);return false});
+  if(!a.length){save();if($('say').open)$('say').close();render();toast(from+'跟自动记的那笔是同一笔，合起来了',()=>{S.tx=old;save();render()});return}
   a.forEach((x,i)=>{const{old,...y}=x;y.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,7);y.t=(y.t||Date.now())+i;tagMeal(y);ids.push(y.id);S.tx.push(y)});
   if(sayFor)S.wait=S.wait.filter(w=>w.id!==sayFor.id);save();if($('say').open)$('say').close();render();if(!storageOK)return;
   const b=budget(),u=()=>{S.tx=joined?old:S.tx.filter(x=>!ids.includes(x.id));save();render()};
@@ -542,6 +567,23 @@ async function tng(raw,t){ // 回：一笔 / null（不算花费）/ false（看
   if(!(a>0&&a<1e6))return false;
   return{d:ymd(t),t:+t,a:r2(a),c:own?.c||c||(send?'tng':n&&(kind(n)||await guess(n))||'other'),n:n||'TNG 付款',p:'TNG eWallet',s:'tng'};
 }
+// 银行 app 的通知。只记付出去的；收到钱、提款、还信用卡、reload TNG 都不算，不然会算两次
+async function bank(raw,t){
+  const s=raw.replace(/\s*\n\s*/g,' | ').replace(/[ \t]+/g,' ').replace(/(avail(able)?|current|new|remaining)?\.?\s*(balance|bal|limit|baki)\b[^|.]{0,24}?(rm|myr)\s*[\d,.]+/ig,' ');
+  if(/\b(declined|unsuccessful|failed|rejected|cancelled|reversed|reversal|otp|tac|pending|statement|minimum payment|overdue)\b|\bdue (on|date|in)\b|approve (this|the|your)|to approve/i.test(s))return null;
+  const done=/\bspent\b|charged|\bpaid\b|success|deducted|debited|transferred|purchase|transaction|payment of|telah|berjaya/i.test(s);
+  if(!done||/withdraw|atm\b|pengeluaran/i.test(s))return null;
+  if(/received|credited|refund|diterima|cash ?back/i.test(s)&&!/\bspent\b|charged|you(['’]?ve| have)? (just |successfully )*(paid|transferred)/i.test(s))return null;
+  if(/touch\s*['’]?n\s*['’]?go|\btngd?\b|e-?wallet|own account|fixed deposit|tabung|fpx-?\s*credit card|(to|for) (the |your )?[^|.]{0,24}credit card(?! ending \w+ at\b)|credit card (bill|payment)/i.test(s)&&!/rfid|toll/i.test(s)&&!/charged to your/i.test(s))return null;
+  const m=s.match(/(?:\brm|\bmyr)\s*([\d,]+(?:\.\d{1,2})?)/i);
+  if(!m)return/\b(usd|sgd|thb|idr|eur|gbp|jpy|cny|twd|aud|hkd|krw)\s*[\d,.]+/i.test(s)?false:null; // 外币先问
+  const a=parseFloat(m[1].replace(/,/g,''));if(!(a>0&&a<1e6))return null;
+  const end="(?=\\s+(?:with|using|via|on \\d{1,2}|ref|account|a\\/c|card|from|is|was|has)\\b|['’]s\\b[^|]*account|\\s*[|:,;]|\\.(?:\\s|$)|$)";
+  const q=s.match(new RegExp('\\bat\\s+(?!\\d{1,2}[:.]\\d)(.+?)'+end,'i'))||s.match(new RegExp('\\b(?:to|kepada)\\s+(?:the\\s+)?(?!your\\b|rm\\b|view\\b)(.+?)'+end,'i'));
+  let n=q?q[1].replace(/\s+(kuala lumpur|penang|pulau pinang|bayan lepas|george ?town)?\s*\b(mys|my)$/i,'').trim().slice(0,40):'';
+  const send=/transferred|transfer\b/i.test(s),loan=/loan|financing/i.test(s),own=S.tx.filter(y=>n&&y.n.toLowerCase()===n.toLowerCase()).sort(byTime)[0];
+  return{d:ymd(t),t:+t,a:r2(a),c:own?.c||(loan?'bill':n&&(kind(n)||!send&&await guess(n))||'other'),n:n||'银行付款',p:/\bcard\b|visa|mastercard/i.test(s)?'银行卡':'转账',s:'bank'};
+}
 let pulling=false;
 async function pull(loud){
   const b=box();if(!b||pulling||!navigator.onLine)return;pulling=true;
@@ -550,15 +592,17 @@ async function pull(loud){
     if(!r.ok){if([401,403,404].includes(r.status))toast('语音收件箱连不上，到设置重新贴 token。');return}
     const add=[],done=[];
     for(const i of await r.json()){
-      if(i.pull_request)continue;const no=+i.number,t=new Date(i.created_at),txt=String(i.title||'').trim().slice(0,250);done.push(no);
+      if(i.pull_request||/^猫猫备份 /.test(i.title))continue;const no=+i.number,t=new Date(i.created_at),txt=String(i.title||'').trim().slice(0,250);done.push(no);
       if(S.got.includes(no)||!txt)continue;S.got=[...S.got,no].slice(-300);
-      if(/^tng\s*[:：]/i.test(txt)){const y=await tng(txt.replace(/^tng\s*[:：]\s*/i,''),t);if(y){if(![...S.tx,...add].some(z=>z.s&&z.a===y.a&&Math.abs(z.t-y.t)<15e4&&(z.n===y.n||z.n==='TNG 付款'||y.n==='TNG 付款')))add.push(y)}else if(y===false)S.wait.push({id:'w'+no,s:txt,t:+t});continue}
+      const src=/^(tng|bank)\s*[:：]\s*/i.exec(txt),plain=n=>n==='TNG 付款'||n==='银行付款';
+      if(src){const y=await(/^t/i.test(src[1])?tng:bank)(txt.slice(src[0].length),t);if(y){if(![...S.tx,...add].some(z=>z.s&&z.a===y.a&&Math.abs(z.t-y.t)<15e4&&(z.n===y.n||plain(z.n)||plain(y.n))))add.push(y)}else if(y===false)S.wait.push({id:'w'+no,s:txt,t:+t});continue}
       const h=listen(txt,t);add.push(...h.items);
       if(!h.items.length)S.wait.push({id:'w'+no,s:txt,t:+t});else if(h.miss&&(foodOf(h.miss)||KEYS.some(k=>k[1].test(h.miss))))S.wait.push({id:'w'+no,s:h.miss,t:+t});
     }
-    if(add.length){sayFor=null;addMany(add,add.every(x=>x.s)?'TNG：':'语音：')}else if(done.length){save();if(!$('add').open&&view!=='set')render()}else if(loud)toast('连上了，目前没有新的语音');
+    if(add.length){sayFor=null;addMany(add,add.every(x=>x.s==='tng')?'TNG：':add.every(x=>x.s)?'自动：':'语音：')}else if(done.length){save();if(!$('add').open&&view!=='set')render()}else if(loud)toast('连上了，目前没有新的语音');
     if(storageOK)for(const no of done)await gh(b,'/issues/'+no,{method:'PATCH',body:'{"state":"closed"}'}).catch(()=>{});
   }catch(e){if(loud)toast('连不到 GitHub，看看网络。')}finally{pulling=false}
+  backup();
 }
 function boxUI(){const b=box();$('g-in').hidden=!!b;$('g-on').hidden=!b;if(b){$('g-url').textContent=GH+b.r+'/issues';$('g-auth').textContent='Bearer '+b.k}}
 $('g-f').onsubmit=async e=>{e.preventDefault();const o=$('g-err'),r=$('g-r').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\/$/,''),k=$('g-k').value.trim();
@@ -568,9 +612,47 @@ $('g-f').onsubmit=async e=>{e.preventDefault();const o=$('g-err'),r=$('g-r').val
     if(!q.ok)o.textContent=q.status===404?'找不到这个 repo，看看名字和 token 的权限。':'token 不能用，看看有没有贴完整。';
     else if(!j.private)o.textContent='这个 repo 是公开的，别人会看到你的花费。先改成 Private。';
     else if(!(await gh(b,'/issues?per_page=1')).ok)o.textContent='token 没有 Issues 的权限，要选 Read and write。';
-    else{localStorage.setItem(GK,JSON.stringify(b));$('g-k').value='';boxUI();pull(true)}
+    else{localStorage.setItem(GK,JSON.stringify(b));$('g-k').value='';boxUI();bkUI();if(!S.tx.length&&!S.meals.length){const f=await findBackup(b).catch(()=>null);if(f){toast(`找到 ${f.at.getMonth()+1}月${f.at.getDate()}日的备份，${f.o.tx} 笔。`,()=>getBack(f),'加回来',20000);return}}pull(true)}
   }catch(_){o.textContent='连不到 GitHub，看看网络再试一次。'}$('g-ok').disabled=false};
 $('g-try').onclick=()=>pull(true);$('g-off').onclick=()=>{try{localStorage.removeItem(GK)}catch(e){}boxUI()};
+
+/* ---- 自动备份：存去自己的 Private repo，一个月一份，加一份目录 ---- */
+const BK='meow-bk',bkGet=()=>{try{return JSON.parse(localStorage.getItem(BK))||{}}catch(e){return{}}},bkSet=o=>{try{localStorage.setItem(BK,JSON.stringify(o))}catch(e){}};
+const hash=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h+'.'+t.length};
+async function pack(o){const b=new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());let t='';for(let i=0;i<b.length;i+=8192)t+=String.fromCharCode(...b.subarray(i,i+8192));return'猫猫记账的自动备份，不要删。\n\n```\n'+btoa(t)+'\n```'}
+async function unpack(t){const q=/```\s*([\w+\/=]+)\s*```/.exec(t||'');if(!q)throw 0;const b=Uint8Array.from(atob(q[1]),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text())}
+let backing=false;
+async function backup(loud){
+  const b=box();if(!b||backing||!navigator.onLine||!S.tx.length&&!S.meals.length){if(loud)toast(!b?'先连上面的 GitHub。':!navigator.onLine?'现在没有网络。':'还没有记录可以备份。');return}
+  const k=bkGet();if(k.r!==b.r){k.r=b.r;k.m={};k.idx=0;k.at=0;k.ih=''}k.m??={};k.dev||=Math.random().toString(36).slice(2,6);
+  if(!loud&&Date.now()-(k.at||0)<6e5)return;
+  backing=true;
+  const put=async(no,title,o)=>{const body=await pack(o);if(body.length>64e3)throw fail('这个月的记录太大，放不进备份。');
+    if(no){const r=await gh(b,'/issues/'+no,{method:'PATCH',body:JSON.stringify({title,body,state:'closed'})});if(r.ok)return no;if(![404,410].includes(r.status))throw r}
+    const r=await gh(b,'/issues',{method:'POST',body:JSON.stringify({title,body})});if(!r.ok)throw r;no=(await r.json()).number;await gh(b,'/issues/'+no,{method:'PATCH',body:'{"state":"closed"}'});return no};
+  try{
+    const q=await gh(b,'');if(!q.ok)throw q;if((await q.json()).private!==true)throw fail('这个 repo 变成公开了，先停止备份。去 GitHub 改回 Private。');
+    const ms=new Set([...Object.keys(k.m),...S.tx.map(x=>x.d.slice(0,7)),...S.meals.map(x=>x.d.slice(0,7))]);
+    for(const ym of[...ms].sort()){
+      const o={tx:S.tx.filter(x=>x.d.slice(0,7)===ym),meals:S.meals.filter(x=>x.d.slice(0,7)===ym)},h=hash(JSON.stringify(o));if(k.m[ym]?.h===h)continue;
+      k.m[ym]={no:await put(k.m[ym]?.no,`猫猫备份 ${ym} ${k.dev}`,o),h};bkSet(k)}
+    const o={app:'maomao',tx:S.tx.length,meals:S.meals.length,set:S.set,m:Object.fromEntries(Object.entries(k.m).map(([y,v])=>[y,v.no]))},ih=hash(JSON.stringify(o));
+    if(k.ih!==ih){k.idx=await put(k.idx,`猫猫备份 目录 ${k.dev}`,o);k.ih=ih}
+    k.at=Date.now();k.err='';bkSet(k);if(loud)toast(`备份好了，${S.tx.length} 笔花费、${S.meals.length} 餐`);
+  }catch(e){k.err=e.say?e.message:[401,403,404].includes(e.status)?'GitHub 的 token 不能用了，重新连一次。':'连不到 GitHub。';k.bad||=Date.now();bkSet(k);if(loud)toast(k.err)}
+  finally{backing=false;if(!bkGet().err){const z=bkGet();if(z.bad){delete z.bad;bkSet(z)}}bkUI()}
+}
+async function findBackup(b){ // 找最新的一份目录
+  for(let pg=1;pg<6;pg++){const r=await gh(b,'/issues?state=all&sort=updated&direction=desc&per_page=100&page='+pg);if(!r.ok)throw r;const a=await r.json(),i=a.find(x=>/^猫猫备份 目录 /.test(x.title));if(i)return{at:new Date(i.updated_at),o:await unpack(i.body)};if(a.length<100)break}return null}
+function mergeIn(n){const old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}
+async function getBack(f){
+  const b=box();if(!b){toast('先连上面的 GitHub。');return}
+  try{f=f||await findBackup(b);if(!f){toast('没有找到自动备份。');return}
+    const tx=[],meals=[];for(const no of Object.values(f.o.m)){const r=await gh(b,'/issues/'+(+no));if(!r.ok)throw r;const o=await unpack((await r.json()).body);tx.push(...o.tx);meals.push(...o.meals)}
+    mergeIn(clean({tx,meals,set:f.o.set}))}catch(e){toast('备份没有拿到，再试一次。')}
+}
+function bkUI(){const b=box(),k=bkGet(),on=b&&k.r===b.r;$('b-auto').textContent=!b?'连好上面的 GitHub，就会每天自动备份。':on&&k.err?'自动备份没有成功：'+k.err:on&&k.at?`自动备份：${dayName(ymd(new Date(k.at)))} ${hm2(k.at)}，放在你的 Private GitHub。`:'自动备份开着，等一下会存第一份。';$('b-on').hidden=!b}
+$('b-now').onclick=()=>backup(true);$('b-get').onclick=()=>getBack();
 
 /* ---- 备份 ---- */
 async function give(name,text,type){
@@ -581,7 +663,7 @@ async function give(name,text,type){
 const csv=()=>'\ufeff'+[['日期','时间','类别','名称','金额(RM)','付款方式','卡路里'],...S.tx.slice().sort(byTime).map(x=>[x.d,when(x),cat(x.c)[1],x.n,x.a,x.p||'','']),...S.meals.slice().sort(byTime).map(x=>[x.d,when(x),'卡路里',x.n,'','',x.k])].map(r=>r.map(v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(',')).join('\n');
 function clean(j){
   if(!j||!Array.isArray(j.tx))throw 0;
-  const tx=j.tx.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(x.a)).map(x=>{const y={id:String(x.id),d:x.d,t:+x.t||0,a:+x.a,c:cat(x.c)[0],n:String(x.n||'').slice(0,60),p:String(x.p||'')};if(x.ap)y.ap=1;if(x.s)y.s='tng';if(x.oc)y.oc=String(x.oc).slice(0,8);if(x.m)y.m=String(x.m).slice(0,6);if(+x.k>0)y.k=+x.k;return y});
+  const tx=j.tx.filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&isFinite(x.a)).map(x=>{const y={id:String(x.id),d:x.d,t:+x.t||0,a:+x.a,c:cat(x.c)[0],n:String(x.n||'').slice(0,60),p:String(x.p||'')};if(x.ap)y.ap=1;if(x.s)y.s=x.s==='bank'?'bank':'tng';if(x.oc)y.oc=String(x.oc).slice(0,8);if(x.m)y.m=String(x.m).slice(0,6);if(+x.k>0)y.k=+x.k;return y});
   const meals=(Array.isArray(j.meals)?j.meals:[]).filter(x=>x&&/^\d{4}-\d\d-\d\d$/.test(x.d)&&+x.k>0).map(x=>({id:String(x.id),d:x.d,t:+x.t||0,n:String(x.n||'食物').slice(0,60),k:+x.k,b:String(x.b||'').slice(0,300)}));
   return migrate({tx,meals,set:j.set&&typeof j.set==='object'?j.set:{}});
 }
@@ -591,6 +673,7 @@ document.addEventListener('click',e=>{
   const dy=e.target.closest?.('[data-day]');if(dy){pick=dy.dataset.day;const y=scrollY;stats();document.querySelector('.wk').classList.add('still');scrollTo(0,y);return}
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.go)go(D.go);
+  else if(D.rep)report(D.rep);
   else if(D.edit){const x=S.tx.find(y=>y.id===D.edit);if(x)openAdd(x)}
   else if(D.m){const w=D.w==='h'?hm:D.w==='e'?em:month,[y,m]=w.split('-').map(Number),n=new Date(y,m-1+ +D.m,1),v=n.getFullYear()+'-'+pad(n.getMonth()+1);if(D.w==='h')hm=v;else if(D.w==='e')em=v;else month=v;render()}
   else if('fc'in D){fc=D.fc;history()}
@@ -628,7 +711,7 @@ $('s-form').onsubmit=e=>{e.preventDefault();const inc=+$('s-inc').value,fx=+$('s
   $('s-err').textContent='';S.set={...S.set,gross:+$('s-gross').value||0,lin:$('s-lin').checked,income:inc,fixed:fx,save:Math.min(+$('s-save').value,inc-fx),kcal:k,start:S.set.start||today()};save();go('home');if(storageOK)toast('设定好了')};
 $('b-save').onclick=async()=>{if(await give(`猫猫记账备份-${today()}.json`,JSON.stringify(S),'application/json'))toast('备份文件准备好了')};
 $('b-csv').onclick=()=>give(`猫猫记账-${today()}.csv`,csv(),'text/csv');
-$('b-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=clean(JSON.parse(await f.text())),old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}catch(_){toast('这个文件不是猫猫记账的备份。')}};
+$('b-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n;try{n=clean(JSON.parse(await f.text()))}catch(_){toast('这个文件不是猫猫记账的备份。');return}mergeIn(n)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull();if(!document.hidden&&today()!==shownDay){const o=shownDay.slice(0,7);if(em===o)em=today().slice(0,7);shownDay=today();if(month===o)month=shownDay.slice(0,7);if(hm===o)hm=shownDay.slice(0,7);if(view!=='set')render()}});
 
 const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
@@ -639,11 +722,11 @@ navigator.storage?.persist?.().catch(()=>{});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){
   // 有新版就自己换上：正在填东西或看照片时先等一等
   const sw=navigator.serviceWorker,had=!!sw.controller;let fresh=false,going=false;
-  const swap=()=>{if(fresh&&!going&&!rec&&!busy&&!pulling&&!document.querySelector('dialog[open]')&&view!=='set'&&!$('e-t').value&&!$('k-i').value){going=true;try{sessionStorage.setItem('meow-new','1')}catch(e){}location.reload()}};
+  const swap=()=>{if(fresh&&!going&&!rec&&!busy&&!pulling&&!backing&&!document.querySelector('dialog[open]')&&view!=='set'&&!$('e-t').value&&!$('k-i').value){going=true;try{sessionStorage.setItem('meow-new','1')}catch(e){}location.reload()}};
   sw.addEventListener('controllerchange',()=>{if(had){fresh=true;swap()}});
   setInterval(swap,3000);
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const look=()=>{if(!document.hidden)r?.update().catch(()=>{})};document.addEventListener('visibilitychange',look);setInterval(look,60000)}).catch(()=>{});
   try{if(sessionStorage.getItem('meow-new')){sessionStorage.removeItem('meow-new');toast('已经更新到新版')}}catch(e){}
 }
-if(location.hostname==='127.0.0.1')window.__t={listen,readBill,tng,takeHome,budget,catSVG};
+if(location.hostname==='127.0.0.1')window.__t={bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
 }
