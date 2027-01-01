@@ -130,6 +130,16 @@ function jarPut(sg){
   S.set.jar=[...jar(),x];save();$('j-a').value='';$('j-o').checked=false;$('j-err').textContent='';const full=sg>0&&!x.o&&b0&&b0.aim>0&&!was&&jarIn(ym)>=b0.aim-.5;jarUI();home();
   const p=$('j-pic');p.classList.remove('drop');void p.offsetWidth;if(sg>0)p.classList.add('drop');snd(full?'win':sg>0?'coin':'back');$('j-say').textContent=full?`${+ym.slice(5)}月要存的都放进来了！`:sg>0?`放进去了 ${rm(a)}`:`拿出来 ${rm(a)}`;
 }
+/* ---- 忘了记哪一餐：昨天的三餐，和今天已经过了时间的 ---- */
+function missing(){
+  if(!S.meals.length)return[];const t=today(),y=parse(t);y.setDate(y.getDate()-1);const yd=ymd(y),h=new Date().getHours(),from=S.meals.reduce((a,x)=>x.d<a?x.d:a,t),sk=Array.isArray(S.set.sk)?S.set.sk:[];
+  const l=[...AUTO.map(m=>[yd,m]),...(h>=11?[[t,'早餐']]:[]),...(h>=17?[[t,'午餐']]:[])];
+  return l.filter(([d,m])=>d>=from&&!sk.includes(d+m)&&!S.meals.some(x=>x.d===d&&whichMeal(x)===m));
+}
+function missCard(){
+  const l=missing();if(!l.length)return'';const by={};l.forEach(([d,m])=>(by[d]??=[]).push(m));
+  return`<div class="fix miss"><span class="fi">🐷</span><div><p>${Object.entries(by).map(([d,a])=>dayName(d)+(a.length===3?'三餐':a.join('和'))).join('，')}还没记。</p>${l.map(([d,m])=>`<button data-miss="${d}|${m}">补${dayName(d)}${m}</button>`).join('')}<button class="no" data-nomiss="1">不用记</button></div></div>`;
+}
 function home(){
   const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t);
   let mood='sleep',label,num,say;
@@ -145,6 +155,7 @@ function home(){
   if(over)card('🐟','是一次性的大件？可以从存款出，明天的额度就不会变少。',`<button id="cover">${rm(-b.left)} 从存款出</button>`);else if(b?.tookToday)card('🐟',`今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。`,'<button id="uncover">取消</button>');
   if(box()&&bk.err&&Date.now()-bk.bad>2592e5)card('☁️','自动备份超过 3 天没有成功。','<button data-go="set">去设置看</button>');
   if(S.set.rep!==lm&&S.tx.some(x=>x.d.slice(0,7)===lm))card('📖',`${mName(lm)}的猫猫报告好了。`,`<button data-rep="${lm}">看存了多少</button>`);
+  const ms=missCard();if(ms)N.push(ms);
   const used=b?Math.max(0,Math.min(100,(1-b.poolLeft/b.pool)*100)):0;
   $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button>${jarRoom(b)}</header>
   <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
@@ -554,7 +565,7 @@ const DISH=[ // 早餐：煎蛋烤面包；午餐：一碗饭；晚餐：一碗�
 '<path d="M50 24L70 3M56 24L76 7" fill="none" stroke="#a5553a"/><path d="M15 25c1-8 8-11 14-8 4-6 13-6 16 0 7-4 17 0 18 8z" fill="#ffd877"/><path d="M24 24c0-5 7-5 7 0M38 24c0-6 8-6 8 0" fill="none" stroke-width="2"/>'];
 const BOWL=['#7fb8a4','#f2b84b','#e2705f'];
 function pigSay(a){
-  if(busy)return'我闻闻看是什么…';if(eatD)return'忘了记？按碗补回来';const h=new Date().getHours(),m=mealAt(Date.now()),has=a.some(x=>whichMeal(x)===m);
+  if(busy)return'我闻闻看是什么…';if(eatD)return'忘了记？按碗补回来';{const c=missing();if(c.length)return c.length===1?`${dayName(c[0][0])}${c[0][1]}还没记喔`:`有 ${c.length} 餐还没记喔`}const h=new Date().getHours(),m=mealAt(Date.now()),has=a.some(x=>whichMeal(x)===m);
   return h<6?'夜深了，记昨天的按 ‹':has?`${m}记好了，好香`:`按一个碗，我帮你记`;
 }
 let pigN=-1,hopTo=0;
@@ -579,7 +590,7 @@ function eat(){
   $('e-key').hidden=!!key();$('e-off').hidden=!key();
   $('e-state').innerHTML=busy?`<p class="busy">${busy}</p>`:eatErr?`<p class="err">${esc(eatErr)}</p>${photo&&key()?'<button id="e-retry" class="soft">再试一次</button>':''}`:'';
   if($('e-retry'))$('e-retry').onclick=()=>look();
-  $('e-today').innerHTML=`<h2>${dayName(t)}</h2>${byMeal(a,true)}`;
+  $('e-today').innerHTML=`${!eatD&&!busy?missCard():''}<h2>${dayName(t)}</h2>${byMeal(a,true)}`;
   const ms=S.meals.filter(x=>x.d.slice(0,7)===em),days={};ms.slice().sort(byTime).forEach(x=>(days[x.d]??=[]).push(x));const ds=Object.entries(days),avg=ds.length?sum(ms,x=>x.k)/ds.length:0;
   $('e-month').innerHTML=S.meals.length?`<div class="gap"></div>${monthNav(em,'e').replace(/h1/g,'h2')}${avg?`${bars(S.meals,em,x=>x.k,'#f08a24',g||0,x=>Math.round(x).toLocaleString()+' kcal')}<p class="note">有记录的 ${ds.length} 天，平均每天 ${Math.round(avg).toLocaleString()} kcal。</p>`:'<p class="empty">这个月没有记录。</p>'}${ds.filter(x=>x[0]!==t).map(([d,l])=>`<section class="day"><h3><span>${dayName(d)}</span><span>${Math.round(sum(l,x=>x.k)).toLocaleString()} kcal</span></h3>${byMeal(l)}</section>`).join('')}`:'';
 }
@@ -992,6 +1003,8 @@ document.addEventListener('click',e=>{
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
   else if(D.of){const{c,n,a,p}=often[+D.of];addMany([{d:today(),c,n,a,p}])}
   else if(b.id==='pig'){const w=['哼哼～','好痒～','开饭啦！'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd('pig');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
+  else if(D.miss){const[d,m]=D.miss.split('|');if(view!=='eat')go('eat');eatD=d;pigN=-1;eat();openBowl(m)}
+  else if(D.nomiss){const old=S.set.sk;S.set.sk=[...(Array.isArray(old)?old:[]),...missing().map(([d,m])=>d+m)].slice(-30);save();render();toast('好，这几餐不问了',()=>{S.set.sk=old;save();render()})}
   else if(b.id==='jar')openJar();
   else if(D.jg)$('j-ga').value=D.jg;
   else if(D.ja){$('j-a').value=D.ja;$('j-err').textContent=''}

@@ -171,3 +171,4 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 #j-pic::before{content:"";position:absolute;left:50%;top:0;width:26px;height:26px;margin-left:-13px;border-radius:50%;background:#ffc845;border:3px solid #d98e1f;opacity:0}#j-pic.drop::before{animation:drop .6s cubic-bezier(.5,0,.9,.6)}@keyframes drop{0%{opacity:1;transform:translateY(-54px)}85%{opacity:1;transform:translateY(22px) scaleY(.9)}100%{opacity:0;transform:translateY(34px) scale(.5)}}#j-pic.drop svg{animation:hop .5s .5s ease-out}
 .jx{width:44px;margin-right:-12px;color:var(--mut)}#j-l .list li+li .row::before{left:16px}#j-l .row{position:relative}
 @media(prefers-reduced-motion:reduce){#j-pic.drop::before,#j-pic.drop svg{animation:none}}
+#eat .miss{margin-top:16px}#eat .miss+h2{margin-top:26px}
