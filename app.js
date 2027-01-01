@@ -43,6 +43,17 @@ function takeHome(g,lind){
 }
 
 /* ---- 预算 ---- */
+/* ---- 收到的钱：记在 S.set.recv，加进这个月能花的 ---- */
+const recv=()=>(Array.isArray(S.set.recv)?S.set.recv:[]).filter(x=>x&&+x.a>0&&/^\d{4}-\d\d-\d\d$/.test(x.d)),recvIn=(ym,from=1)=>r2(sum(recv().filter(x=>x.d.slice(0,7)===ym&&+x.d.slice(8)>=from),x=>x.a));
+const inRow=x=>`<li><button class="row in" data-recv="${esc(x.id)}"><span class="ii" aria-hidden="true">＋</span><span><b>${esc(x.n||'收到的钱')}</b><small>${[x.t&&!x.ap&&ymd(new Date(x.t))===x.d?hm2(x.t):'','收到'].filter(Boolean).join(' · ')}</small></span><strong>+${rm(x.a)}</strong></button></li>`;
+function addRecv(l,quiet){ // l：[{a,n,d,t,s}]。通知和自己说的是同一笔就不重复
+  const old=S.set.recv,cur=recv();l=l.filter(x=>!cur.some(y=>y.a===x.a&&Math.abs((y.t||0)-(x.t||0))<18e5&&(!!y.s!==!!x.s||y.n===x.n)));if(!l.length){if(!quiet)toast('这笔收到的钱已经记过了');return}
+  S.set.recv=[...cur,...l.map((x,i)=>({id:'r'+Date.now().toString(36)+i+Math.random().toString(36).slice(2,6),d:x.d,t:+x.t||0,a:r2(x.a),n:String(x.n||'').slice(0,40),...(x.s?{s:x.s}:{}),...(x.ap?{ap:1}:{})}))];
+  save();render();snd('money');if(storageOK)toast(l.length>1?`收到 ${l.length} 笔，共 ${rm(sum(l,x=>x.a))}，加进能花的`:`收到${l[0].n?' '+l[0].n:''} ${rm(l[0].a)}，加进这个月剩的`,()=>{S.set.recv=old;save();render()},'撤销',5000);
+}
+let rvX=null;
+function openRecv(x){rvX=x;$('v-a').value=x.a.toFixed(2);$('v-n').value=x.n||'';$('v-d').textContent=dayName(x.d)+(x.t&&!x.ap?' '+hm2(x.t):'')+'，已经加进这个月能花的。';$('v-own').hidden=!x.n;$('v-err').textContent='';$('recvbox').showModal()}
+function endRecv(f,msg){const o=S.set;S.set={...S.set,...f(rvX)};save();$('recvbox').close();render();toast(msg,()=>{S.set=o;save();render()})}
 /* ---- 存钱罐：记在 S.set.jar，备份会一起带走。o＝以前就存下的，不算这个月 ---- */
 const jar=()=>(Array.isArray(S.set.jar)?S.set.jar:[]).filter(x=>x&&isFinite(x.a)&&/^\d{4}-\d\d-\d\d$/.test(x.d)),jarSum=()=>r2(sum(jar(),x=>x.a)),jarIn=ym=>r2(sum(jar().filter(x=>!x.o&&x.d.slice(0,7)===ym),x=>x.a));
 const jarGoal=()=>{const g=S.set.jg;return g&&+g.a>0?{n:String(g.n||'').slice(0,20),a:+g.a}:null};
@@ -55,7 +66,7 @@ function budget(extra=0,skip){
   const tx=S.tx.filter(x=>x.d.slice(0,7)===ym&&+x.d.slice(8)>=first&&x.id!==skip);
   const adj=s.adj||{},cov=d=>Math.min(adj[d]||0,sum(tx.filter(x=>x.d===d),x=>x.a)),took=sum(Object.keys(adj).filter(d=>d.slice(0,7)===ym),cov);
   const before=sum(tx.filter(x=>x.d<t),x=>x.a)-(took-cov(t)),now=sum(tx.filter(x=>x.d===t),x=>x.a)-cov(t)+extra,after=sum(tx.filter(x=>x.d>t),x=>x.a);
-  const aim=Math.max(0,plan-took),extra2=Math.max(0,jarIn(ym)-aim),pool=full*share-extra2; // 存钱罐放多过原本要存的，多出来的就从能花的扣
+  const aim=Math.max(0,plan-took),extra2=Math.max(0,jarIn(ym)-aim),pool=full*share-extra2+recvIn(ym,first); // 存钱罐放多过原本要存的，多出来的就从能花的扣
   const left=n-d+1,allow=Math.max(0,(pool-before-after)/left);
   const poolLeft=pool-before-now-after;
   return{pool,allow,now,left:allow-now,poolLeft,next:left>1?Math.max(0,poolLeft/(left-1)):0,days:left,save:aim+extra2,aim,took,tookToday:cov(t),part:share<1};
@@ -141,7 +152,7 @@ function missCard(){
   return`<div class="fix miss"><span class="fi">🐷</span><div><p>${Object.entries(by).map(([d,a])=>dayName(d)+(a.length===3?'三餐':a.join('和'))).join('，')}还没记。</p>${l.map(([d,m])=>`<button data-miss="${d}|${m}">补${dayName(d)}${m}</button>`).join('')}<button class="no" data-nomiss="1">不用记</button></div></div>`;
 }
 function home(){
-  const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t);
+  const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t),got=recv().filter(x=>x.d===t);
   let mood='sleep',label,num,say;
   if(!b){mood='awake';label='今天花了';num=rm(spent);say='<button class="cta" data-go="set">填薪水，算每天能花多少</button>'}
   else if(b.poolLeft<0){mood='over';label='这个月超支了';num=rm(-b.poolLeft);say=`再花就会用到你要存的 ${rm(b.save,0)}。`}
@@ -160,7 +171,7 @@ function home(){
   $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button>${jarRoom(b)}</header>
   <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
   ${b?`<div class="mon"><div><span>这个月剩</span><b>${rm(Math.max(0,b.poolLeft),0)}</b></div><div><span>今天花了</span><b>${rm(spent)}</b></div><div><span>要存</span><b>${rm(b.save,0)}</b></div><p class="bar" role="img" aria-label="这个月用了 ${Math.round(used)}%"><i style="width:${used}%"></i></p></div>`:''}${own.card}
-  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
+  <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length||got.length?`<ul class="list">${[...tx,...got].sort(byTime).map(x=>got.includes(x)?inRow(x):row(x)).join('')}</ul>${tx.length&&tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
 }
 function monthNav(ym,w){const[a,b]=ym.split('-');return`<div class="mnav"><button data-m="-1" data-w="${w}" aria-label="上个月">‹</button><h1>${a}年${+b}月</h1><button data-m="1" data-w="${w}" aria-label="下个月" ${ym>=today().slice(0,7)?'disabled':''}>›</button></div>`}
 function history(){
@@ -168,10 +179,10 @@ function history(){
   $('hcat').innerHTML=[['','全部'],...CATS].map(c=>`<button data-fc="${c[0]}" aria-pressed="${fc===c[0]}">${c[0]?ico(c):''}${c[1]}</button>`).join('');
   const ql=q.trim().toLowerCase();
   const tx=S.tx.filter(x=>(ql||x.d.slice(0,7)===hm)&&(!fc||x.c===fc)&&(!ql||(x.n+' '+cat(x.c)[1]+' '+(x.p||'')).toLowerCase().includes(ql))).sort(byTime);
-  const days={};tx.forEach(x=>(days[x.d]??=[]).push(x));
+  const gi=fc?[]:recv().filter(x=>(ql||x.d.slice(0,7)===hm)&&(!ql||(x.n+' 收到').toLowerCase().includes(ql))),days={};[...tx,...gi].sort(byTime).forEach(x=>(days[x.d]??=[]).push(x));
   const tip=tipOn('history');
-  const mt=sum(tx,x=>x.a);$('hnav').innerHTML+=ql?'':`<div class="tot"><p class="lab">${fc?cat(fc)[1]+'花了':'一共花了'}</p><p class="big">${rm(mt)}</p><p class="note">${tx.length} 笔</p></div>`;
-  $('hlist').innerHTML=(tip&&tx.length?'<p class="note">记录往左拉，可以 AA、改或删。</p>':'')+(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a,x=>x.a))}</span></h3><ul class="list">${a.map(row).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
+  const mt=sum(tx,x=>x.a);$('hnav').innerHTML+=ql?'':`<div class="tot"><p class="lab">${fc?cat(fc)[1]+'花了':'一共花了'}</p><p class="big">${rm(mt)}</p><p class="note">${tx.length} 笔${gi.length?`，另外收到 ${rm(sum(gi,x=>x.a))}`:''}</p></div>`;
+  $('hlist').innerHTML=(tip&&tx.length?'<p class="note">记录往左拉，可以 AA、改或删。</p>':'')+(ql?`<p class="note">在全部月份找到 ${tx.length} 笔，共 ${rm(sum(tx,x=>x.a))}</p>`:'')+(Object.entries(days).map(([d,a])=>{return`<section><h3><span>${ql?d.slice(0,4)+'年 ':''}${dayName(d)}</span><span>${rm(sum(a.filter(x=>!gi.includes(x)),x=>x.a))}</span></h3><ul class="list">${a.map(x=>gi.includes(x)?inRow(x):row(x)).join('')}</ul></section>`}).join('')||`<p class="empty">${ql||fc?'找不到符合的记录。':'这个月没有记录。'}</p>`);
 }
 function bars(arr,ym,f,col,line,unit){
   const n=dim(ym),v=Array.from({length:n},(_,i)=>{const d=ym+'-'+pad(i+1);return sum(arr.filter(x=>x.d===d),f)}),m=Math.max(line||0,...v,1);
@@ -214,7 +225,7 @@ const lastYm=()=>{const t=parse(today()),d=new Date(t.getFullYear(),t.getMonth()
 function report(ym){
   const of=y=>S.tx.filter(x=>x.d.slice(0,7)===y),tx=of(ym),tot=sum(tx,x=>x.a),[Y,M]=ym.split('-').map(Number),pd=new Date(Y,M-2,1),py=pd.getFullYear()+'-'+pad(pd.getMonth()+1),pv=of(py),pt=sum(pv,x=>x.a);
   const cur=ym===today().slice(0,7),s=S.set,[inc,fix,goal0]=s.hist?.[ym]||[s.income||0,s.fixed||0,s.save||0],n=dim(ym),st=s.start?.slice(0,7)===ym?+s.start.slice(8):1,sh=(n-st+1)/n;
-  const goal=goal0*sh,saved=(inc-fix)*sh-sum(tx.filter(x=>+x.d.slice(8)>=st),x=>x.a),hit=saved>=goal-.005,b=cur?budget():null;
+  const goal=goal0*sh,saved=(inc-fix)*sh-sum(tx.filter(x=>+x.d.slice(8)>=st),x=>x.a)+recvIn(ym,st),hit=saved>=goal-.005,b=cur?budget():null;
   const by=CATS.map(c=>{const f=a=>sum(a.filter(x=>x.c===c[0]),x=>x.a);return{c,v:f(tx),p:f(pv)}}).filter(x=>x.v).sort((a,z)=>z.v-a.v),big=tx.slice().sort((a,z)=>z.a-a.a)[0];
   const cnt={};tx.forEach(x=>{if(x.n&&!/付款$/.test(x.n))(cnt[x.n]??=[]).push(x.a)});const fav=Object.entries(cnt).sort((a,z)=>z[1].length-a[1].length)[0];
   const upto=cur?+today().slice(8):n,free=Math.max(0,upto-st+1-new Set(tx.map(x=>x.d)).size);
@@ -273,7 +284,7 @@ document.addEventListener('touchstart',e=>{
   let{x:x0,y:y0}=P(e.touches[0]);
   const main=document.querySelector('main'),W=main.clientWidth,cur=$(view),chips=T.closest('.chips.scroll');
   const near=d=>{const i=TABS.indexOf(view);return view==='set'?(d<0?'home':null):TABS[i+d]||null};
-  const btn=T.closest('.acts')||x0>W-28&&near(1)?null:T.closest('main .row'),li=btn?.closest('li'),was=li&&li===openRow,aw=btn?.dataset.edit?216:144;
+  const btn=T.closest('.acts')||x0>W-28&&near(1)?null:T.closest('main .row:not(.in)'),li=btn?.closest('li'),was=li&&li===openRow,aw=btn?.dataset.edit?216:144;
   let mode='',dx=0,nx=null,sd=0,raf=0,pts=[];
   if(openRow&&!was&&!T.closest('.acts'))closeRow();
   const draw=()=>{raf=0;
@@ -440,9 +451,20 @@ function clock(s,now){ // 从句子里拿出日期、时间、哪一餐
 const AAn='[2-9两二三四五六七八九]',AAR=new RegExp(`[，,、\\s]*(?:我们|跟朋友|和朋友|一起)*\\s*(?:(?<![\\d.])(${AAn})\\s*(?:个\\s*人?|人)\\s*(?:一起)?\\s*(?:a\\s?a制?|平分|平摊|分摊|share)|(?:a\\s?a制?|平分|平摊|分摊|share)\\s*(${AAn})\\s*(?:个\\s*人?|人)|(?<![a-z])(?:a\\s?a制?|平分|平摊|分摊)(?![a-z]))`,'i');
 // 听写常见的错字：三快→三块、把块→八块、块伴→块半、￥→RM
 const NC='[\\d零〇一二两三四五六七八九十百半]',ear=s=>s.replace(/\bwest(?:e|er|an|ern)n?\b/ig,'Western').replace(/([￥¥]\s*\d+)\s*[￥¥]?\s*([1-9])(?![\d.]|\s*[块元份个碗杯人点])\s*[毛角]?/g,(m,a,b)=>/^[￥¥]\s*\d+$/.test(m)?m:a+'.'+b+' ').replace(/([￥¥]\s*\d+)\s*半/g,'$1.5 ').replace(/[￥¥]\s*(\d+(?:\.\d+)?)/g,' RM$1 ').replace(/[￥¥]/g,' RM').replace(/[把吧巴爸](?=\s*[块快筷](?![^\d半五]))/g,'八').replace(new RegExp(`(${NC})\\s*[快筷侩](?!递|餐|熟|乐|点)`,'g'),'$1块').replace(/块\s*[伴办版搬拌](?!面)/g,'块半').replace(/(\d)\s*([块元])\s+(\d{1,2})(?!\d|\s*[块元个人份杯碗点月号日:.])/g,'$1$2$3');
-function listen(text,now=new Date()){text=ear(simp(text)); // 先拿走“四个人 AA”，套在它前面那一笔
+const RECV=/收到|(转|汇|给|还|退)(了|回|给)*我(?!买|付|吃|喝)/;
+function listen(text,now=new Date()){ // “收到妈妈一百块”“Ali 还我二十”是收到的钱，先分出来
+  const s=ear(simp(text));if(!RECV.test(s))return listen2(text,now);
+  const out={items:[],miss:''},rest=[];
+  for(const c of s.split(/[，。；;、\n]|,(?!\d{3}(?!\d))/)){if(!c.trim())continue;if(!RECV.test(c)){rest.push(c);continue}
+    const h=listen2(c,now),x=h.items[0];if(!x){out.miss=out.miss||h.miss||c.trim();continue}
+    const n=(x.old?'':x.n||'').replace(/收到了?|(转|汇|给|还|退)(了|回|给)*我|(给|转)?的钱?$|了$/g,'').replace(/^(从|来自)/,'').replace(/给的/,'').trim();
+    out.items.push({a:full(x),n,d:x.d,t:x.t||+now,...(x.ap?{ap:1}:{}),c:'other',p:'',in:1,...(/还/.test(c)?{back:1}:{})},...h.items.slice(1))}
+  if(rest.length){const h=listen2(rest.join('，'),now);out.items.push(...h.items);out.miss=out.miss||h.miss}
+  return out;
+}
+function listen2(text,now=new Date()){text=ear(simp(text)); // 先拿走“四个人 AA”，套在它前面那一笔
   const s=simp(text),m=AAR.exec(s);if(!m)return listen0(text,now);
-  const A=listen0(s.slice(0,m.index),now),B=listen(s.slice(m.index+m[0].length),now),x=A.items.at(-1)||B.items[0],q=m[1]||m[2],n=q?+q||({两:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9})[q]:0;
+  const A=listen0(s.slice(0,m.index),now),B=listen2(s.slice(m.index+m[0].length),now),x=A.items.at(-1)||B.items[0],q=m[1]||m[2],n=q?+q||({两:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9})[q]:0;
   const z=A.items.at(-1);if(z&&z.d!==ymd(now))B.items.forEach(y=>{if(y.d===ymd(now)){y.d=z.d;y.t=z.t;if(z.ap)y.ap=1;if(z.m)y.m=z.m}});
   if(x){if(n){x.aa={f:x.a,n,g:0};x.a=r2(x.a/n)}else x.ask=1}
   return{items:[...A.items,...B.items],miss:[A.miss,B.miss].filter(Boolean).join('、')};
@@ -492,6 +514,9 @@ async function sortOut(ids){ // 认不出类别的，记下后再问 Gemini；�
     S.tx=S.tx.map(y=>y.id===id?tagMeal({...y,c}):y);save();if(c==='food')autoEat(id);if(!document.querySelector('dialog[open]')&&!openRow&&view!=='set')render()}
 }
 function addMany(a,from='',note=''){
+  const rv=a.filter(x=>x.in);if(rv.length){a=a.filter(x=>!x.in);if(sayFor&&!a.length){S.wait=S.wait.filter(w=>w.id!==sayFor.id);sayFor=null}if($('say').open)$('say').close();
+    const tot=sum(owing(),owe),bk=rv.filter(x=>x.back&&tot>0&&x.a<=tot*1.1+1);if(bk.length){S.inc=[...S.inc,...bk.map((x,i)=>({id:'s'+Date.now().toString(36)+i,a:r2(x.a),n:x.n,t:Date.now()}))].slice(-30);save();render();toast('首页问你是还哪一笔')}
+    const ad=rv.filter(x=>!bk.includes(x));if(ad.length)addRecv(ad);if(!a.length)return}
   const was=budget(),ids=[],fed=[],old=S.tx.slice();let joined=0;
   a=a.filter(x=>{ // TNG 通知和自己说的是同一笔，就合起来
     const y=x.ap?null:S.tx.find(y=>!!y.s!==!!x.s&&!y.ap&&y.d===x.d&&Math.abs(full(y)-full(x))<.005&&Math.abs(y.t-(x.t||Date.now()))<18e5&&(x.s||y.s));
@@ -509,7 +534,7 @@ function addMany(a,from='',note=''){
 let heard=[],often=[],sayFor=null;
 // 听写听错时（没有价钱，或名字认不出来），请 Gemini 照发音改回来再记。价钱不准它乱改
 const known=n=>!n||!/[A-Za-z]/.test(n.replace(/grab|shopee|lazada|uniqlo|kfc|mcd|milo|kopi|teh|roti|nasi|mee|laksa|cafe|western|netflix|spotify/ig,''))&&(!!foodOf(n)||SHOPS.some(k=>k[1].test(n))||KEYS.some(k=>(k[1].exec(n)?.[0]||'').length>1)||MEAL[n]||S.tx.some(x=>x.n.toLowerCase()===n.toLowerCase()));
-const unsure=h=>!h.items.length||!!h.miss||h.items.some(x=>!known(x.n));
+const unsure=h=>!h.items.length||!!h.miss||h.items.some(x=>!x.in&&!known(x.n));
 async function listenAI(txt,t){
   const h=listen(txt,t);if(!unsure(h)||!key()||!navigator.onLine||txt.trim().length<2)return h;
   const seen=[...new Set(S.tx.filter(x=>x.c!=='tng'&&x.n&&x.a).sort(byTime).map(x=>x.n))].slice(0,25);
@@ -524,9 +549,9 @@ function hear(){clearTimeout(hearT);const v=$('y-t').value.trim(),w=sayFor;hearN
 let heardMiss='';
 function hearNow(given){
   const v=$('y-t').value,r=given||(v.trim()?listen(v,sayFor?new Date(sayFor.t):undefined):{items:[],miss:''});heard=r.items;heardMiss=r.miss;
-  $('y-out').innerHTML=(r.fixed?`<li class="note">听成：“${esc(r.fixed)}”</li>`:'')+heard.map(x=>{const c=cat(x.c);return`<li class="row">${ico(c)}<span><b>${esc((x.n||c[1])+(x.q?' ×'+x.q:''))}</b><small>${dayName(x.d)} ${when(x)} · ${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}${x.aa?' · '+aaT(x):''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
-  $('y-ok').hidden=!heard.length;$('y-ok').textContent=heard.length>1?`记下 ${heard.length} 笔，共 ${rm(sum(heard,x=>x.a))}`:'记下';
-  $('y-fix').hidden=heard.length!==1;
+  $('y-out').innerHTML=(r.fixed?`<li class="note">听成：“${esc(r.fixed)}”</li>`:'')+heard.map(x=>{const c=cat(x.c);if(x.in)return`<li class="row in"><span class="ii" aria-hidden="true">＋</span><span><b>${esc(x.n||'收到的钱')}</b><small>${dayName(x.d)} · 收到，加进能花的</small></span><strong>+${rm(x.a)}</strong></li>`;return`<li class="row">${ico(c)}<span><b>${esc((x.n||c[1])+(x.q?' ×'+x.q:''))}</b><small>${dayName(x.d)} ${when(x)} · ${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}${x.aa?' · '+aaT(x):''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
+  $('y-ok').hidden=!heard.length;$('y-ok').textContent=heard.length>1?`记下 ${heard.length} 笔${heard.some(x=>x.in)?'':`，共 ${rm(sum(heard,x=>x.a))}`}`:'记下';
+  $('y-fix').hidden=heard.length!==1||!!heard[0].in;
 }
 function openSay(w){sayFor=w||null;
   const h=new Date().getHours(),from=Date.now()-60*864e5,m=new Map();
@@ -678,6 +703,11 @@ $('m-f').onsubmit=e=>{e.preventDefault();const k=Math.round(+$('m-k').value);if(
 $('m-del').onclick=()=>{const x=mealEd;S.meals=S.meals.filter(y=>y.id!==x.id);save();$('meal').close();eat();toast('删掉了',()=>{S.meals.push(x);save();render()})};
 ['e-shot','e-pick'].forEach(i=>$(i).onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){$('bowl').close();toY(0);look(f)}});
 $('b-x').onclick=()=>$('bowl').close();
+$('v-x').onclick=()=>$('recvbox').close();
+$('v-f').onsubmit=e=>{e.preventDefault();const a=r2(parseFloat($('v-a').value.replace(/,/g,'')));if(!(a>0&&a<1e7)){$('v-err').textContent='先填多少钱。';return}endRecv(x=>({recv:recv().map(y=>y.id===x.id?{...y,a,n:$('v-n').value.trim().slice(0,40)}:y)}),'改好了')};
+$('v-jar').onclick=()=>endRecv(x=>({recv:recv().filter(y=>y.id!==x.id),jar:[...jar(),{id:'j'+x.id,d:x.d,t:Date.now(),a:x.a,o:1}]}),'放进存钱罐了');
+$('v-own').onclick=()=>endRecv(x=>({recv:recv().filter(y=>y.id!==x.id),own:[...new Set([...(Array.isArray(S.set.own)?S.set.own:[]),x.n.toLowerCase()])].slice(-20)}),'好，这个名字以后不算');
+$('v-del').onclick=()=>endRecv(x=>({recv:recv().filter(y=>y.id!==x.id)}),'删掉了');
 $('j-x').onclick=()=>$('jarbox').close();
 $('j-f').onsubmit=e=>{e.preventDefault();jarPut(1)};$('j-out').onclick=()=>jarPut(-1);
 $('j-gf').onsubmit=e=>{e.preventDefault();const a=r2(parseFloat($('j-ga').value.replace(/,/g,'')))||0;S.set.jg=a>0?{n:$('j-gn').value.trim().slice(0,20),a}:null;save();jarUI();home();snd('ok');if(a>0){document.activeElement?.blur();$('jarbox').scrollTo({top:0})}$('j-gs').textContent=a>0?'目标定好了':'目标拿掉了';setTimeout(()=>$('j-gs').textContent='',2500)};
@@ -837,16 +867,18 @@ async function bank(raw,t){
 }
 // 有人转钱来：记着，问是不是还 AA 的。reload、退款、积分不算
 function paidBack(raw,t,id){
-  const s=raw.replace(/\s+/g,' ');if(/cash ?in|reload|top[- ]?up|refund|cash ?back|points|reward|salary|gaji|otp|request/i.test(s)||!/received|has transferred|transferred to you/i.test(s))return;
+  const s=raw.replace(/\s+/g,' ');if(/cash ?in|reload|top[- ]?up|refund|cash ?back|points|reward|salary|gaji|otp|request/i.test(s)||!/received|credited|has transferred|transferred to you/i.test(s))return;
   const m=s.match(/(?:rm|myr)\s*([\d,]+(?:\.\d{1,2})?)/i),a=m?parseFloat(m[1].replace(/,/g,'')):0;if(!(a>0&&a<=2000))return;
   const q=s.match(/\bfrom\s+(.+?)(?=\s+for\b|\s*ref\b|\s*[:|,]|\.(?:\s|$)|$)/i)||s.match(/(?:!|\||^)\s*([^!|]+?)\s+has transferred/i),n=(q?q[1]:'').trim().slice(0,40);
+  if((Array.isArray(S.set.own)?S.set.own:[]).includes(n.toLowerCase())&&n)return;
+  const l=owing(),tot=sum(l,owe);if(!(l.length&&+t>=l.at(-1).t-36e5&&a<=tot*1.1+1)){if(Date.now()-t<40*864e5)addRecv([{a:r2(a),n,d:ymd(new Date(+t)),t:+t,s:'auto'}],true);return}
   if(!S.inc.some(x=>x.a===a&&x.n===n&&Math.abs(x.t-t)<15e4))S.inc=[...S.inc.filter(x=>Date.now()-x.t<14*864e5),{id,a:r2(a),n,t:+t}].slice(-30);
 }
 const owing=()=>S.tx.filter(x=>owe(x)>0).sort((a,b)=>a.t-b.t);
 function oweCard(){
   const l=owing();if(!l.length)return{ask:[],card:''};const tot=sum(l,owe),each=x=>r2((x.aa.f-x.a)/Math.max(1,x.aa.n-1));
   return{ask:S.inc.filter(i=>i.t>=l[0].t-36e5&&i.a<=tot*1.1+1&&Date.now()-i.t<14*864e5).slice(0,3).map(i=>{const near=x=>Math.min(Math.abs(each(x)-i.a),Math.abs(owe(x)-i.a));
-    return`<div class="fix"><span class="fi">💰</span><div><p>收到${i.n?' '+esc(i.n)+' 的':''} ${rm(i.a)}，是还哪一笔？</p>${l.slice().sort((a,b)=>near(a)-near(b)).slice(0,4).map(x=>`<button data-pay="${esc(i.id)}" data-to="${esc(x.id)}">${esc(x.n||cat(x.c)[1])}（还欠 ${rm(owe(x))}）</button>`).join('')}<button class="no" data-nopay="${esc(i.id)}">不是还钱的</button></div></div>`}),card:
+    return`<div class="fix"><span class="fi">💰</span><div><p>收到${i.n?' '+esc(i.n)+' 的':''} ${rm(i.a)}，是还 AA 哪一笔？</p>${l.slice().sort((a,b)=>near(a)-near(b)).slice(0,4).map(x=>`<button data-pay="${esc(i.id)}" data-to="${esc(x.id)}">${esc(x.n||cat(x.c)[1])}（还欠 ${rm(owe(x))}）</button>`).join('')}<button class="no" data-nopay="${esc(i.id)}">不是，加进能花的</button></div></div>`}),card:
   `<div class="owes"><h2>朋友还欠你 <b>${rm(tot)}</b></h2>${l.map(x=>{const d=Math.round((parse(today())-parse(x.d))/864e5);return`<button data-owe="${esc(x.id)}">${ico(cat(x.c))}<span><b>${esc(x.n||cat(x.c)[1])}</b><small>${dayName(x.d)}${x.aa.w?'，'+esc(x.aa.w):''}${d>=7&&!x.aa.r?`。已经 ${d} 天了，提醒一下？`:''}</small></span><strong>${rm(owe(x))}</strong></button>`}).join('')}</div>`};
 }
 function setTx(id,f,msg){const old=S.tx,oi=S.inc;S.tx=S.tx.map(x=>x.id===id?f(x):x);return m=>{save();render();toast(m||msg,()=>{S.tx=old;S.inc=oi;save();render()})}}
@@ -947,7 +979,7 @@ async function backup(loud){
 }
 async function findBackup(b){ // 找最新的一份目录
   for(let pg=1;pg<6;pg++){const r=await gh(b,'/issues?state=all&sort=updated&direction=desc&per_page=100&page='+pg);if(!r.ok)throw r;const a=await r.json(),i=a.find(x=>/^猫猫备份 目录 /.test(x.title));if(i)return{at:new Date(i.updated_at),o:await unpack(i.body)};if(a.length<100)break}return null}
-function mergeIn(n){const old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set,jar:[...new Map([...jar(),...(Array.isArray(n.set?.jar)?n.set.jar:[])].map(x=>[x?.id,x])).values()]}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}
+function mergeIn(n){const old=S,m=new Map(S.tx.map(x=>[x.id,x]));n.tx.forEach(x=>m.set(x.id,x));const mm=new Map(S.meals.map(x=>[x.id,x]));n.meals.forEach(x=>mm.set(x.id,x));S={...S,tx:[...m.values()],meals:[...mm.values()],set:{...S.set,...n.set,recv:[...new Map([...recv(),...(Array.isArray(n.set?.recv)?n.set.recv:[])].map(x=>[x?.id,x])).values()],jar:[...new Map([...jar(),...(Array.isArray(n.set?.jar)?n.set.jar:[])].map(x=>[x?.id,x])).values()]}};save();render();toast(`加回了 ${n.tx.length} 笔花费、${n.meals.length} 餐`,()=>{S=old;save();render()})}
 async function getBack(f){
   const b=box();if(!b){toast('先连上面的 GitHub。');return}
   try{f=f||await findBackup(b);if(!f){toast('没有找到自动备份。');return}
@@ -989,7 +1021,8 @@ document.addEventListener('click',e=>{
   else if(D.oa)$('o-a').value=(+D.oa).toFixed(2);
   else if(D.owe){const x=S.tx.find(y=>y.id===D.owe);if(x)openOwe(x)}
   else if(D.pay){const i=S.inc.find(y=>y.id===D.pay),x=S.tx.find(y=>y.id===D.to);if(i&&x){const oi=S.inc,rest=r2(i.a-owe(x)),more=owing().length>1;const keep=rest>.005&&more?S.inc.map(y=>y===i?{...i,a:rest}:y):S.inc.filter(y=>y!==i);const ot=S.tx;gotBack(x,i.a);S.inc=keep;save();render();undoFn=()=>{S.tx=ot;S.inc=oi;save();render()}}}
-  else if(D.nopay){const oi=S.inc;S.inc=S.inc.filter(y=>y.id!==D.nopay);save();render();toast('好，不算还钱',()=>{S.inc=oi;save();render()})}
+  else if(D.nopay){const i=S.inc.find(y=>y.id===D.nopay);S.inc=S.inc.filter(y=>y.id!==D.nopay);if(i)addRecv([{a:i.a,n:i.n,d:ymd(new Date(i.t)),t:i.t,s:'auto'}]);save();render()}
+  else if(D.recv){const x=recv().find(y=>y.id===D.recv);if(x)openRecv(x)}
   else if(D.edit){const x=S.tx.find(y=>y.id===D.edit);if(x)openAdd(x)}
   else if(D.m){const w=D.w==='h'?hm:D.w==='e'?em:month,[y,m]=w.split('-').map(Number),n=new Date(y,m-1+ +D.m,1),v=n.getFullYear()+'-'+pad(n.getMonth()+1);if(D.w==='h')hm=v;else if(D.w==='e')em=v;else month=v;render()}
   else if('fc'in D){fc=D.fc;history()}
@@ -1054,5 +1087,5 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const look=()=>{if(!document.hidden)r?.update().catch(()=>{})};document.addEventListener('visibilitychange',look);setInterval(look,60000)}).catch(()=>{});
   try{if(sessionStorage.getItem('meow-new')){sessionStorage.removeItem('meow-new');toast('已经更新到新版')}}catch(e){}
 }
-if(location.hostname==='127.0.0.1')window.__t={pull,listenAI,SND,ac:()=>AC&&AC.state,paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
+if(location.hostname==='127.0.0.1')window.__t={pull,addMany,listenAI,SND,ac:()=>AC&&AC.state,paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
 }

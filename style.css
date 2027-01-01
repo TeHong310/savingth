@@ -172,3 +172,7 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 .jx{width:44px;margin-right:-12px;color:var(--mut)}#j-l .list li+li .row::before{left:16px}#j-l .row{position:relative}
 @media(prefers-reduced-motion:reduce){#j-pic.drop::before,#j-pic.drop svg{animation:none}}
 #eat .miss{margin-top:16px}#eat .miss+h2{margin-top:26px}
+
+/* 收到的钱 */
+.in strong{color:light-dark(#0b7a53,#5fd6a2)}.row .ii{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-size:22px;font-weight:800;background:light-dark(#d6f2e5,#173c30);color:light-dark(#0b7a53,#5fd6a2)}
+#toast button{white-space:nowrap;flex:none}
