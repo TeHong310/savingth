@@ -1,7 +1,10 @@
+# 这里只负责把 savingth.netlify.app 转到 GitHub Pages，app 本身在 pages 分支。
+# 每推一次 main 会用掉 Netlify 15 credits，所以更新 app 时请推 pages，不要推 main。
 [build]
   publish = "."
 
-[[headers]]
-  for = "/*"
-  [headers.values]
-    Cache-Control = "no-cache"
+[[redirects]]
+  from = "/*"
+  to = "https://tehong310.github.io/savingth/:splat"
+  status = 200
+  force = true
