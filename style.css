@@ -143,3 +143,17 @@ main>section,main>section.pg{padding-bottom:calc(130px + var(--sb))}
 .big small{letter-spacing:0;font-size:15px}
 .mp{margin-top:14px}.mp+.mp{margin-top:18px}.mp h3{border:0!important;padding:0 4px 8px!important;margin:0!important;display:flex;justify-content:space-between;font-size:15px;font-weight:600;color:var(--mut)}.mp h3 span:first-child{color:var(--ink);font-size:17px}#eat h2{margin-bottom:0}.day>h3{border:0;color:var(--mut)}.day .mp h3 span:first-child{font-size:15px;color:inherit}
 #eat .list li+li .row::before{left:16px}
+
+/* 卡路里页：小猪的厨房 */
+.kit{position:relative;z-index:0;overflow:clip;margin:calc(-20px - var(--st)) -20px 8px;padding:calc(22px + var(--st)) 20px 0;color:var(--tx);background:repeating-linear-gradient(#ffffff14 0 2px,#0000 2px 46px),repeating-linear-gradient(90deg,#ffffff14 0 2px,#0000 2px 46px),linear-gradient(var(--w1),var(--w2))}
+.kit h1{font-size:19px;font-weight:600}.kit .big{font-size:clamp(50px,calc(var(--vw)*16),68px)}.kit .say{min-height:1.5em;opacity:.95}.kit .big small{opacity:.9}
+.pots{position:absolute;right:14px;top:calc(14px + var(--st));width:132px}
+.pig{display:block;position:relative;width:204px;margin:-14px 16px -12px auto;padding:0}.pig svg{display:block;width:100%;overflow:visible}.pig .meow{right:88%;bottom:60%}
+.pig .hat{transform-origin:100px 60px;animation:hat 4s ease-in-out infinite}@keyframes hat{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(3deg)}}
+.pig .spoon{transform-origin:165px 178px;animation:spoon 3s ease-in-out infinite}@keyframes spoon{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(8deg)}}
+.sniff .nose{animation:nose .35s ease-in-out infinite alternate}@keyframes nose{from{transform:translateY(-2px)}to{transform:translateY(2px)}}
+.desk{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 -20px;padding:0 16px 44px;background:linear-gradient(#0000 0 12px,#3a2b3d 12px 15px,#b9794d 15px 30px,#9c6340 30px)}
+.desk::after{content:"";position:absolute;inset:auto 0 -1px;height:28px;background:var(--bg);border-radius:30px 30px 0 0}
+.desk button{display:block;padding:0;text-align:center;line-height:1.25;color:#fff}.desk svg{display:block;width:84px;margin:-22px auto 4px;overflow:visible}.desk b{display:block;font-size:16px}.desk small{font-size:14px;opacity:.95;font-variant-numeric:tabular-nums}
+.stm{animation:stm 2.4s ease-in-out infinite alternate}@keyframes stm{from{opacity:.25;transform:translateY(2px)}to{opacity:.9;transform:translateY(-3px)}}
+@media(prefers-reduced-motion:reduce){.pig *,.stm{animation:none!important}}

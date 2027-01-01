@@ -4,3 +4,5 @@ meow2: peridactyloptrix 214759
 meow3: aminut 177614
 
 s-*.mp3：SFX Kit by Wyzowl，CC0 1.0（npm @fastmotion/sfx 0.7.0）
+
+oink1, oink2：CC0，tompallant 257858（freesound.org，经 ESC-50 数据集）

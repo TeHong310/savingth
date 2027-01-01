@@ -274,7 +274,7 @@ function untoast(){const e=$('toast');clearTimeout(tt);if(e.hidden)return;e.clas
 $('toast').addEventListener('click',e=>{if(!e.target.closest('button'))untoast()});
 {let x=0,y=0;const t=$('toast');t.addEventListener('touchstart',e=>{({x,y}=P(e.touches[0]))},{passive:true});t.addEventListener('touchmove',e=>{const c=P(e.touches[0]),a=c.x-x,b=c.y-y;if(e.cancelable)e.preventDefault();t.style.transform=`translate(${a}px,${Math.max(0,b)}px)`;if(Math.hypot(a,Math.max(0,b))>50)untoast()},{passive:false});t.addEventListener('touchend',()=>{if(!t.classList.contains('bye'))t.style.transform=''})}
 /* ---- 音效：CC0 音效库和真猫录音，来源写在 CREDITS.txt。跟随 iPhone 静音键，不打断正在放的歌 ---- */
-const SF=['meow1','meow2','meow3','meow4','s-coin','s-money','s-pop','s-back','s-yum','s-win','s-party','s-oh','s-ok'],CLIP={};let mewN=0;
+const SF=['meow1','meow2','meow3','meow4','s-coin','s-money','s-pop','s-back','s-yum','s-win','s-party','s-oh','s-ok','oink1','oink2'],CLIP={};let mewN=0;
 const SND={
   play(c,o,t,n,v=1,r=1){const b=CLIP[n];if(!b)return;const x=c.createBufferSource(),g=c.createGain();x.buffer=b;x.playbackRate.value=r;g.gain.value=v;x.connect(g).connect(o);x.start(t)},
   cat(c,o,t,n,r=1,v=1){SND.play(c,o,t,'meow'+n,v,r*({kit:1.62,big:1}[S.set.cat]||1.34))}, // 真猫录音，调高一点就是小猫
@@ -282,7 +282,8 @@ const SND={
   money(c,o,t){SND.play(c,o,t,'s-money',1.5)},
   pop(c,o,t){SND.play(c,o,t,'s-pop',1.3)},
   back(c,o,t){SND.play(c,o,t,'s-back',1.3)},
-  yum(c,o,t){SND.play(c,o,t,'s-yum',2.4)},
+  yum(c,o,t){SND.play(c,o,t,'s-yum',2.4);SND.play(c,o,t+.45,'oink2',.8,1.35)},
+  pig(c,o,t){SND.play(c,o,t,petN%2?'oink1':'oink2',.9,1.3+Math.random()*.1)}, // 真猪录音，调高一点就是小猪
   ok(c,o,t){SND.play(c,o,t,'s-ok',2)},
   win(c,o,t){SND.play(c,o,t,'s-party',.7);SND.play(c,o,t+.25,'s-win',2);SND.cat(c,o,t+.85,1,1,.9)},
   meow(c,o,t){SND.cat(c,o,t,1+mewN++%3,.97+Math.random()*.08)},
@@ -504,9 +505,40 @@ const key=()=>{try{return localStorage.getItem(KK)||''}catch(e){return''}};
 const whichMeal=x=>x.m||mealAt(x.t||Date.now()),kc=n=>Math.round(n).toLocaleString();
 const mealRow=x=>`<li><button class="row" data-meal="${esc(x.id)}"><span><b>${esc(x.n)}</b><small>${x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''}${x.b?' '+esc(x.b):''}</small></span><strong>${Math.round(x.k).toLocaleString()} kcal</strong></button></li>`;
 const byMeal=(a,all)=>AUTO.map(m=>{const l=a.filter(x=>whichMeal(x)===m);return l.length||all?`<div class="mp"><h3><span>${m}</span><span>${l.length?kc(sum(l,x=>x.k))+' kcal':'还没记'}</span></h3>${l.length?`<ul class="list">${l.map(mealRow).join('')}</ul>`:''}</div>`:''}).join('');
+/* ---- 卡路里页的小猪厨师 ---- */
+const INK='stroke="#3a2b3d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"';
+const pigSVG=m=>`<svg viewBox="0 0 200 196" aria-hidden="true"><g ${INK}>
+<path d="M40 200C40 160 66 148 100 148s60 12 60 52z" fill="#ffb9c2"/><path d="M68 200c0-28 12-40 32-40s32 12 32 40z" fill="#fff"/>
+<g class="ears"><path d="M54 78C34 72 26 52 33 40c17 0 34 10 42 24z" fill="#f793a5"/><path d="M146 78c20-6 28-26 21-38-17 0-34 10-42 24z" fill="#f793a5"/></g>
+<ellipse cx="100" cy="106" rx="61" ry="50" fill="#ffb9c2"/>
+<g class="hat"><path d="M70 62l-3-20c-16-4-15-26 3-27 5-15 24-18 32-9 11-8 28-3 29 11 17 3 16 23 0 27l-3 18c-18-6-40-6-58 0z" fill="#fff"/><path d="M71 50c18-5 38-5 57 0" fill="none"/></g>
+<path d="M74 152c16 8 36 8 52 0l-2 12c-15 6-33 6-48 0z" fill="#e2574c"/>
+</g>
+<ellipse cx="57" cy="118" rx="9" ry="6" fill="#ff8fa3"/><ellipse cx="143" cy="118" rx="9" ry="6" fill="#ff8fa3"/>
+<g class="ey">${m==='zz'?`<g fill="none" ${INK}><path d="M64 98q8 7 16 0M120 98q8 7 16 0"/></g>`:`<g class="bk" fill="#3a2b3d"><circle cx="73" cy="97" r="6"/><circle cx="127" cy="97" r="6"/><g fill="#fff"><circle cx="75" cy="94.500" r="2"/><circle cx="129" cy="94.500" r="2"/></g></g>`}</g>
+<g class="hap" fill="none" ${INK}><path d="M64 100q9-11 18 0M118 100q9-11 18 0"/></g>
+<path d="M88 137q12 ${m==='zz'?6:12} 24 0" fill="${m==='zz'?'none':'#d9485f'}" ${INK}/>
+<g class="nose"><ellipse cx="100" cy="117" rx="23" ry="16" fill="#f793a5" ${INK}/><ellipse cx="92" cy="117" rx="3.500" ry="5.500" fill="#3a2b3d"/><ellipse cx="108" cy="117" rx="3.500" ry="5.500" fill="#3a2b3d"/></g>
+<g ${INK}><g class="spoon"><path d="M166 176L178 112" fill="none" stroke-width="6" stroke="#8a5a3c"/><ellipse cx="180" cy="100" rx="11" ry="15" fill="#c98d5e" transform="rotate(10 180 100)"/></g><ellipse cx="163" cy="178" rx="15" ry="13" fill="#ffb9c2"/><ellipse cx="42" cy="186" rx="17" ry="12" fill="#ffb9c2"/></g>${m==='zz'?'<g class="zz"><text x="164" y="70">z</text><text x="178" y="50">z</text></g>':''}</svg>`;
+const DISH=[ // 早餐：煎蛋烤面包；午餐：一碗饭；晚餐：一碗面
+'<path d="M17 24c-3-12 3-17 12-15 9-2 15 3 12 15z" fill="#e9a65a"/><path d="M36 25c-3-9 5-14 13-12 9-1 14 6 10 12z" fill="#fff"/><circle cx="48" cy="19" r="4.500" fill="#ffc02e" stroke="none"/>',
+'<path d="M17 25c0-12 9-18 23-18s23 6 23 18z" fill="#fff"/><path d="M42 8c9 0 17 6 19 15-9 1-17-5-19-15z" fill="#d9773c"/><path d="M26 17h4M34 13h3" fill="none" stroke-width="2"/>',
+'<path d="M50 24L70 3M56 24L76 7" fill="none" stroke="#a5553a"/><path d="M15 25c1-8 8-11 14-8 4-6 13-6 16 0 7-4 17 0 18 8z" fill="#ffd877"/><path d="M24 24c0-5 7-5 7 0M38 24c0-6 8-6 8 0" fill="none" stroke-width="2"/>'];
+const BOWL=['#7fb8a4','#f2b84b','#e2705f'];
+function pigSay(a){
+  if(busy)return'我闻闻看是什么…';const h=new Date().getHours(),m=mealAt(Date.now()),has=a.some(x=>whichMeal(x)===m);
+  return h<6?'夜深了，我先打个盹':has?`${m}记好了，好香`:`${m}想吃什么？`;
+}
+let pigN=-1,hopTo=0;
+function kitchen(a){
+  const z=new Date().getHours()<6&&!busy,n=a.length,fresh=pigN>=0&&n>pigN;pigN=n;if(fresh)hopTo=Date.now()+1500;const hop=!busy&&Date.now()<hopTo;if(hop){clearTimeout(petT);petT=setTimeout(()=>$('pig')?.classList.remove('pet'),1500)}
+  return`<p class="say">${pigSay(a)}</p><svg class="pots" viewBox="0 0 150 70" aria-hidden="true"><g stroke="#3a2b3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h142" stroke="#c98d5e" stroke-width="5"/><path d="M28 10v16" fill="none"/><circle cx="28" cy="42" r="16" fill="#5f6b86"/><circle cx="28" cy="42" r="9" fill="#77849f" stroke="none"/><path d="M74 10v22" fill="none"/><path d="M62 32h24l-3 24H65z" fill="#e2a33f"/><path d="M118 10v24" fill="none"/><ellipse cx="118" cy="46" rx="9" ry="13" fill="#d8d3e2"/></g></svg>
+<button class="pig${busy?' sniff':''}${hop?' pet':''}" id="pig" aria-label="摸摸小猪">${pigSVG(z?'zz':'')}<span class="meow" aria-hidden="true">${hop?'好吃！':''}</span></button>
+<div class="desk">${AUTO.map((m,i)=>{const l=a.filter(x=>whichMeal(x)===m);return`<button data-jump="${i}" class="${l.length?'on':''}"><svg viewBox="0 0 80 50" aria-hidden="true">${l.length?'<path class="stm" d="M32 4q-4-4 0-8M46 4q4-4 0-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>':''}<g stroke="#3a2b3d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${l.length?DISH[i]:''}<path d="M8 25h64c0 13-10 22-22 22H30C18 47 8 38 8 25z" fill="${BOWL[i]}"/></g></svg><b>${m}</b><small>${l.length?kc(sum(l,x=>x.k)):'还没记'}</small></button>`}).join('')}</div>`;
+}
 function eat(){
   const t=today(),a=S.meals.filter(x=>x.d===t).sort(byTime),g=S.set.kcal;
-  $('e-sum').innerHTML=`<h1>今天吃了</h1><p class="big">${Math.round(sum(a,x=>x.k)).toLocaleString()} <small>${g?'/ '+g.toLocaleString()+' ':''}kcal</small></p>`;
+  $('e-sum').innerHTML=`<h1>今天吃了</h1><p class="big">${Math.round(sum(a,x=>x.k)).toLocaleString()} <small>${g?'/ '+g.toLocaleString()+' ':''}kcal</small></p>${kitchen(a)}`;
   $('e-key').hidden=!!key();$('e-cam').hidden=!key();$('e-off').hidden=!key();
   $('e-state').innerHTML=busy?`<p class="busy">${busy}</p>`:eatErr?`<p class="err">${esc(eatErr)}</p>${photo&&key()?'<button id="e-retry" class="soft">再试一次</button>':''}`:'';
   if($('e-retry'))$('e-retry').onclick=()=>look();
@@ -927,6 +959,8 @@ document.addEventListener('click',e=>{
   else if(D.again){const x=S.meals.find(y=>y.id===D.again);if(x)addMeal({n:x.n,k:x.k,b:x.b})}
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
   else if(D.of){const{c,n,a,p}=often[+D.of];addMany([{d:today(),c,n,a,p}])}
+  else if(b.id==='pig'){const w=['哼哼～','好痒～','开饭啦！'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd('pig');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
+  else if(D.jump)document.querySelectorAll('#e-today .mp')[D.jump].scrollIntoView({block:'center',behavior:'smooth'});
   else if(b.id==='cat'){const w=['喵～','喵呜～','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd('meow');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
   else if(b.id==='cover'){const x=budget(),a={...S.set.adj},t=today();a[t]=r2((a[t]||0)-x.left);S.set.adj=a;save();render();toast(`${rm(-x.left)} 从存款出`)}
   else if(b.id==='uncover'){const a={...S.set.adj};delete a[today()];S.set.adj=a;save();render()}
