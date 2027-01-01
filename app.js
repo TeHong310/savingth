@@ -71,7 +71,7 @@ const full=x=>x.aa?.f||x.a,owe=x=>x.aa&&!x.aa.z?Math.max(0,r2(x.aa.f-x.a-(x.aa.g
 // 类别图标：猫头形状的小牌子
 const GLY={food:'<path d="M12 25h20M14 25q.5 8.500 8 8.500t8-8.500M20 21.500l9-6M23.500 21.500l7-3.500"/>',go:'<path d="M13 30v-5l2.500-6h13l2.500 6v5zM13.500 25h17"/><circle cx="17.500" cy="30.500" r="1.800" fill="#fff"/><circle cx="26.500" cy="30.500" r="1.800" fill="#fff"/>',daily:'<path d="M16.500 23h11v9a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2zM22 23v-5h5M19 18h3"/>',shop:'<path d="M14 21h16l-1 12.500H15zM18 21v-1.500a4 4 0 0 1 8 0V21"/>',bill:'<path d="M16 16.500h12V34l-3-2-3 2-3-2-3 2zM19.500 21.500h5M19.500 26h5"/>',tng:'<path d="M14 22h15l-4-4M30 28.500H15l4 4"/>',other:'<path d="M15 26h.01M22 26h.01M29 26h.01" stroke-width="4"/>'};
 const ico=c=>`<svg class="ic" viewBox="4 2 36 39" aria-hidden="true"><path d="M5 9q0-7 5.500-4.500L17 8h10l6.500-3.500Q39 2 39 9v19q0 12.500-17 12.500T5 28z" fill="${c[2]}"/><g fill="none" stroke="#fff" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round">${GLY[c[0]]||GLY.other}</g></svg>`;
-const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}">${ico(c)}<span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p,aaT(x)].filter(Boolean).map(esc).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
+const row=x=>{const c=cat(x.c);return`<li><button class="row" data-edit="${esc(x.id)}">${ico(c)}<span><b>${esc(x.n||c[1])}</b><small>${[when(x),c[1],x.p,aaT(x)].filter(Boolean).map(t=>`<em>${esc(t)}</em>`).join(' · ')}</small></span><strong>${rm(x.a)}</strong></button></li>`};
 const hm2=t=>{const d=new Date(t);return pad(d.getHours())+':'+pad(d.getMinutes())};
 const when=x=>[x.m,!x.ap&&x.t&&ymd(new Date(x.t))===x.d?hm2(x.t):''].filter(Boolean).join(' ');
 const tipOn=v=>{try{return!localStorage.getItem('meow-tip-left-'+v)}catch(e){return false}};
@@ -79,7 +79,9 @@ const byTime=(a,b)=>b.d.localeCompare(a.d)||(b.t||0)-(a.t||0);
 
 // 猫的房间：天色跟着时间，饭碗里剩多少＝今天还能花多少
 function room(part,fill){
-  const sun=part==='night'?'<path d="M128 34a15 15 0 1 0 13 23 12.500 12.500 0 0 1-13-23z" fill="#ffe9b0"/><g fill="#fff"><circle cx="58" cy="36" r="1.600"/><circle cx="82" cy="52" r="1.200"/><circle cx="96" cy="30" r="1.400"/><circle cx="62" cy="66" r="1.100"/></g>':part==='dusk'?'<circle cx="122" cy="84" r="17" fill="#ffd27a"/>':part==='morning'?'<circle cx="74" cy="70" r="15" fill="#fff0b8"/><path d="M106 44q2-9 11-8 5-8 14-2 10-1 9 10z" fill="#fff" opacity=".85"/>':'<circle cx="126" cy="44" r="13" fill="#ffe27a"/><path d="M52 52q2-10 12-9 6-8 15-2 11-1 10 11z" fill="#fff" opacity=".9"/>';
+  const m=mins(),day=part!=='night',g=day?(m-420)/750:((m-1170+1440)%1440)/690,x=r2(54+g*88),y=r2(88-Math.sin(Math.PI*Math.max(0,Math.min(1,g)))*48);
+  const orb=day?`<circle cx="${x}" cy="${y}" r="${part==='day'?12:15}" fill="${part==='dusk'?'#ffd27a':part==='morning'?'#fff0b8':'#ffe27a'}"/>`:`<path transform="translate(${r2(x-4)} ${r2(y-12)})" d="M4 0a12 12 0 1 0 11 18 10 10 0 0 1-11-18z" fill="#ffe9b0"/>`;
+  const sun=(day?'':'<g fill="#fff" class="st"><circle cx="58" cy="36" r="1.600"/><circle cx="82" cy="54" r="1.200"/><circle cx="106" cy="30" r="1.400"/><circle cx="62" cy="66" r="1.100"/><circle cx="140" cy="58" r="1.300"/></g>')+orb+(part==='dusk'||!day?'':'<g fill="#fff" opacity=".88" class="cl"><path d="M52 54q2-10 12-9 6-8 15-2 11-1 10 11z"/><path d="M112 70q2-8 9-7 5-6 12-1 8-1 8 8z"/></g>');
   const k=Math.max(0,Math.min(1,fill));
   return`<svg class="room" viewBox="0 0 440 250" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="sk" x2="0" y2="1"><stop stop-color="var(--s1)"/><stop offset="1" stop-color="var(--s2)"/></linearGradient><radialGradient id="gl"><stop stop-color="#ffcf7a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient><clipPath id="wn"><rect x="40" y="18" width="116" height="110" rx="14"/></clipPath><clipPath id="bw"><path d="M90 130h100v69H90z"/></clipPath></defs>
   <path d="M-200 172h900v90h-900z" fill="var(--fl)"/><path d="M-200 172h900v7h-900z" fill="var(--sk)"/><path d="M-200 212h900M70 179v33M250 179v33M420 179v33M-30 212v40M160 212v40M340 212v40" stroke="#000" stroke-width="1.500" opacity=".1"/>
@@ -91,7 +93,15 @@ function room(part,fill){
   <ellipse cx="306" cy="203" rx="124" ry="20" fill="var(--r1)"/><ellipse cx="306" cy="201" rx="102" ry="14" fill="var(--r2)"/>
   <ellipse cx="140" cy="216" rx="34" ry="5" fill="#000" opacity=".16"/>${k>0?`<g clip-path="url(#bw)"><g transform="translate(0 ${r2((1-k)*17-3)})"><path d="M113 204q2-22 15-20 8-9 17-1 15 0 21 21z" fill="#b9733a"/><circle cx="127" cy="191" r="3" fill="#d9934f"/><circle cx="139" cy="187" r="3" fill="#d9934f"/><circle cx="151" cy="192" r="3" fill="#d9934f"/></g></g>`:''}<ellipse cx="140" cy="198" rx="29" ry="3.500" fill="#000" opacity=".22"/><path d="M109 198h62l-7 17q-1 2-4 2h-40q-3 0-4-2z" fill="#ff8a70"/><path d="M109 198h62" stroke="#ffb09c" stroke-width="3" stroke-linecap="round"/><path d="M131 207q6-5 12 0l5-4v8l-5-4q-6 5-12 0z" fill="#fff"/></svg>`;
 }
-const partOf=h=>h<6||h>=19?'night':h<10?'morning':h<17?'day':'dusk';
+// 槟城的日出大约 7 点，日落大约 7 点半
+const mins=(d=new Date())=>d.getHours()*60+d.getMinutes(),partOf=(m=mins())=>m<420||m>=1170?'night':m<600?'morning':m<1050?'day':'dusk';
+const WALL={morning:'#8f4763',day:'#2f6272',dusk:'#6d3a55',night:'#232347'};let partNow='';
+function dress(){ // 整个 app 的颜色跟着时间；设置里可以固定深浅
+  const p=partOf(),l=S.set.look||'time',e=document.documentElement;partNow=p;e.dataset.part=p;e.dataset.look=l==='time'?(p==='morning'||p==='day'?'light':'dark'):l;
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=WALL[p]);
+}
+dress();
+setInterval(()=>{if(document.hidden)return;const ch=partOf()!==partNow;if(ch)dress();if(view==='home'&&(ch||mins()%10===0)&&!openRow&&!rec&&!document.querySelector('dialog[open]')&&$('toast').hidden&&!document.querySelector('.more[open]'))home()},60000);
 function home(){
   const t=today(),b=budget(),tx=S.tx.filter(x=>x.d===t).sort(byTime),spent=sum(tx,x=>x.a),d=parse(t);
   let mood='sleep',label,num,say;
@@ -100,7 +110,7 @@ function home(){
   else if(b.left<0){mood='over';label='今天超了';num=rm(-b.left);say=b.days>1?`已经自动摊到剩下的 ${b.days-1} 天：明天起每天 ${rm(b.next)}，比今天少 ${rm(b.allow-b.next)}。月底还是存得到 ${rm(b.save,0)}。`:`今天是这个月最后一天，会少存 ${rm(-b.left)}。`}
   else{mood=b.allow>0&&b.left/b.allow<.3?'awake':'sleep';label='今天还能花';num=rm(b.left);say=b.left<.01?'今天的额度刚好用完。':mood==='awake'?'快到今天的上限了。':`今天的上限是 ${rm(b.allow)}。`}
   const over=b&&b.left<-.004&&b.poolLeft>=0&&b.days>1;
-  const lm=lastYm(),bk=bkGet(),part=partOf(new Date().getHours()),f=b?(b.allow>0?b.left/b.allow:0):.6,N=[];
+  const lm=lastYm(),bk=bkGet(),part=partOf(),f=b?(b.allow>0?b.left/b.allow:0):.6,N=[];
   const card=(c,p,btn)=>N.push(`<div class="fix"><span class="fi">${c}</span><div><p>${p}</p>${btn}</div></div>`);
   const own=oweCard();N.push(...own.ask);
   if(over)card('🐟','是一次性的大件？可以从存款出，明天的额度就不会变少。',`<button id="cover">${rm(-b.left)} 从存款出</button>`);else if(b?.tookToday)card('🐟',`今天有 ${rm(b.tookToday)} 从存款出，这个月改成存 ${rm(b.save,0)}。`,'<button id="uncover">取消</button>');
@@ -108,7 +118,7 @@ function home(){
   if(box()&&bk.err&&Date.now()-bk.bad>2592e5)card('☁️','自动备份超过 3 天没有成功。','<button data-go="set">去设置看</button>');
   if(S.set.rep!==lm&&S.tx.some(x=>x.d.slice(0,7)===lm))card('📖',`${mName(lm)}的猫猫报告好了。`,`<button data-rep="${lm}">看存了多少</button>`);
   const used=b?Math.max(0,Math.min(100,(1-b.poolLeft/b.pool)*100)):0;
-  $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
+  $('home').innerHTML=`<header class="hero ${mood} ${part}"><div class="hd"><p class="date">${d.getMonth()+1}月${d.getDate()}日 星期${week[d.getDay()]} · ${{morning:'早安',day:'你好',dusk:'傍晚了',night:'晚上好'}[part]}</p><button data-go="set" class="gear" aria-label="设置"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div><h1>${label}</h1><p class="big">${num}</p><p class="say">${say}</p>${room(part,f)}<button class="cat" id="cat" aria-label="摸摸猫">${catSVG(mood)}<span class="meow" aria-hidden="true"></span></button></header>
   <div class="sheet">${N[0]||''}${N.length>1?`<details class="more"><summary>还有 ${N.length-1} 个提醒</summary>${N.slice(1).join('')}</details>`:''}
   ${b?`<div class="mon"><div><span>这个月剩</span><b>${rm(Math.max(0,b.poolLeft),0)}</b></div><div><span>今天花了</span><b>${rm(spent)}</b></div><div><span>要存</span><b>${rm(b.save,0)}</b></div><p class="bar" role="img" aria-label="这个月用了 ${Math.round(used)}%"><i style="width:${used}%"></i></p></div>`:''}${own.card}
   <div class="hrow"><h2>今天的记录</h2><label class="soft pick">拍收据<input class="bill" type="file" accept="image/*" capture="environment" aria-label="拍收据"></label></div>${tx.length?`<ul class="list">${tx.map(row).join('')}</ul>${tipOn('home')?'<p class="note">记录往左拉，可以 AA、改或删。</p>':''}`:'<p class="empty">今天还没有记录。按住下面的猫爪，说“鸡饭八块半”。</p>'}</div>`;
@@ -158,7 +168,7 @@ function stats(){
     const can=b?b.save+b.poolLeft:0;
   $('stats').innerHTML=weekCats()+'<div class="gap"></div>'+monthNav(ym,'s').replace(/h1/g,'h2')+(tot?ringCat(by,tot,b&&b.poolLeft<0):'')+`<p class="lab">这个月花了</p><p class="big">${rm(tot)}</p>${tot?`<button class="soft" data-rep="${ym}">看${mName(ym)}猫猫报告</button>`:''}`+
   (b?`<div class="save"><div><span>现在还保得住的存款</span><b>${rm(Math.max(0,Math.min(can,b.save)),0)}</b></div><div class="meter"><i style="width:${b.save?Math.max(0,Math.min(100,can/b.save*100)):0}%"></i></div><p>${can>=b.save?`目标 ${rm(b.save,0)}，目前没有动到。这个月还能花 ${rm(b.poolLeft)}。`:`目标 ${rm(b.save,0)}，已经用掉了 ${rm(b.save-can)}。`}${b.part?' 第一个月按剩下的天数算。':''}</p></div>`:'')+
-  (tot?`<h2>花在哪里</h2><ul class="cats">${by.map(([c,v])=>`<li><span>${c[1]}</span><span class="track"><i style="width:${v/by[0][1]*100}%;background:${c[2]}"></i></span><b>${rm(v)}</b></li>`).join('')}</ul><h2>每天花多少</h2>${bars(S.tx,ym,x=>x.a,'var(--hot)',b?b.pool/(b.part?dim(ym)-+s.start.slice(8)+1:dim(ym)):0,x=>rm(x,0))}${b?'<p class="note">横线是平均每天可以花的数目。</p>':''}`:'<p class="empty">这个月还没有花钱的记录。</p>');
+  (tot?`<h2>花在哪里</h2><ul class="cats">${by.map(([c,v])=>`<li><span>${ico(c)}${c[1]}</span><span class="track"><i style="width:${v/by[0][1]*100}%;background:${c[2]}"></i></span><b>${rm(v)}</b></li>`).join('')}</ul><h2>每天花多少</h2>${bars(S.tx,ym,x=>x.a,'var(--hot)',b?b.pool/(b.part?dim(ym)-+s.start.slice(8)+1:dim(ym)):0,x=>rm(x,0))}${b?'<p class="note">横线是平均每天可以花的数目。</p>':''}`:'<p class="empty">这个月还没有花钱的记录。</p>');
 }
 /* ---- 月底猫猫报告 ---- */
 const lastYm=()=>{const t=parse(today()),d=new Date(t.getFullYear(),t.getMonth()-1,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)},mName=ym=>+ym.slice(5)+'月';
@@ -178,7 +188,7 @@ function report(ym){
   $('r-h').textContent=mName(ym)+'猫猫报告';
   $('r-b').innerHTML=`<div class="rp"><div class="rc1">${catSVG(mood).replace(/"cb"/g,'"rb"').replace(/"ch"/g,'"rh"').replace(/#cb\)/g,'#rb)').replace(/#ch\)/g,'#rh)')}</div><p class="lab">${head[0]}</p><p class="big">${head[1]}</p><p>${head[2]}</p></div>
   <ul class="rl">${cur?'':`<li><span>一共花了</span><b>${rm(tot)}</b></li>`}${!cur&&pv.length?`<li><span>比${mName(py)}</span><b>${Math.abs(tot-pt)<.01?'一样':(tot>pt?'多 ':'少 ')+rm(Math.abs(tot-pt))}</b></li>`:''}${big?`<li><span>最大一笔<small>${esc(big.n||cat(big.c)[1])}</small></span><b>${rm(big.a)}</b></li>`:''}${fav&&fav[1].length>2?`<li><span>最常去<small>${esc(fav[0])}，${fav[1].length} 次</small></span><b>${rm(sum(fav[1],x=>x))}</b></li>`:''}<li><span>没花钱的日子</span><b>${free} 天</b></li></ul>
-  <h2>花最多的</h2><ul class="cats">${by.slice(0,3).map(x=>`<li><span>${x.c[1]}</span><span class="track"><i style="width:${x.v/by[0].v*100}%;background:${x.c[2]}"></i></span><b>${rm(x.v)}</b></li>`).join('')}</ul>
+  <h2>花最多的</h2><ul class="cats">${by.slice(0,3).map(x=>`<li><span>${ico(x.c)}${x.c[1]}</span><span class="track"><i style="width:${x.v/by[0].v*100}%;background:${x.c[2]}"></i></span><b>${rm(x.v)}</b></li>`).join('')}</ul>
   ${aim?`<p class="tip1">${up?`「${up.c[1]}」比${mName(py)}多了 ${rm(up.v-up.p)}。`:''}${cur?'接下来':'下个月'}「${aim.c[1]}」少花一成，大约多存 <b>${rm(aim.v*.1,0)}</b>。</p>`:''}${!cur&&inc?'<p class="note">存了多少，是照你填的到手薪水减掉固定开支和记录来算。没记到的花费不在里面。</p>':''}`;
   $('rep').showModal();$('rep').scrollTop=0;if(!cur&&S.set.rep!==ym&&ym===lastYm()){S.set.rep=ym;save();render()}
 }
@@ -189,7 +199,8 @@ function plan(){
   const sv=Math.min(+sl.value,max||2000),free=inc-fx-sv;
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
-function settings(){boxUI();bkUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
+function lookUI(){document.querySelectorAll('[data-look]').forEach(b=>b.tagName==='BUTTON'&&b.setAttribute('aria-pressed',b.dataset.look===(S.set.look||'time')))}
+function settings(){boxUI();bkUI();lookUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
 function render(){show();VIEWS[view]()}
@@ -258,7 +269,7 @@ function openAdd(x){
   form();$('add').showModal();$('add').scrollTop=0;$('f-a').focus();
 }
 function form(){
-  $('f-c').innerHTML=CATS.map(c=>`<button type="button" data-c="${c[0]}" aria-pressed="${c0===c[0]}"><i style="background:${c[2]}"></i>${c[1]}</button>`).join('');
+  $('f-c').innerHTML=CATS.map(c=>`<button type="button" data-c="${c[0]}" aria-pressed="${c0===c[0]}">${ico(c)}${c[1]}</button>`).join('');
   $('f-p').innerHTML=PAY.map(p=>`<button type="button" data-p="${p}" aria-pressed="${pay===p}">${p}</button>`).join('');
   sugg();after();
 }
@@ -391,7 +402,7 @@ function addMany(a,from='',note=''){
 let heard=[],often=[],sayFor=null;
 function hear(){
   const v=$('y-t').value,r=v.trim()?listen(v,sayFor?new Date(sayFor.t):undefined):{items:[],miss:''};heard=r.items;
-  $('y-out').innerHTML=heard.map(x=>{const c=cat(x.c);return`<li class="row"><i style="background:${c[2]}"></i><span><b>${esc(x.n||c[1])}</b><small>${dayName(x.d)} ${when(x)} · ${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}${x.aa?' · '+aaT(x):''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
+  $('y-out').innerHTML=heard.map(x=>{const c=cat(x.c);return`<li class="row">${ico(c)}<span><b>${esc(x.n||c[1])}</b><small>${dayName(x.d)} ${when(x)} · ${c[1]} · ${esc(x.p)}${x.old?' · 上次的价钱':''}${x.aa?' · '+aaT(x):''}</small></span><strong>${rm(x.a)}</strong></li>`}).join('')+(v.trim()&&(!heard.length||r.miss)?`<li class="empty">${r.miss?`“${esc(r.miss)}”没听到价钱，再说一次多少钱。`:'还没听到价钱。'}</li>`:'');
   $('y-ok').hidden=!heard.length;$('y-ok').textContent=heard.length>1?`记下 ${heard.length} 笔，共 ${rm(sum(heard,x=>x.a))}`:'记下';
   $('y-fix').hidden=heard.length!==1;
 }
@@ -741,6 +752,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.go)go(D.go);
   else if(D.rep)report(D.rep);
+  else if(D.look){S.set.look=D.look;save();dress();lookUI()}
   else if(D.an){aaN=+D.an;$('a-me').value=r2(full(aaX)/aaN).toFixed(2);$('a-err').textContent='';aaUI()}
   else if(D.oa)$('o-a').value=(+D.oa).toFixed(2);
   else if(D.owe){const x=S.tx.find(y=>y.id===D.owe);if(x)openOwe(x)}
@@ -784,7 +796,7 @@ $('s-form').onsubmit=e=>{e.preventDefault();const inc=+$('s-inc').value,fx=+$('s
 $('b-save').onclick=async()=>{if(await give(`猫猫记账备份-${today()}.json`,JSON.stringify(S),'application/json'))toast('备份文件准备好了')};
 $('b-csv').onclick=()=>give(`猫猫记账-${today()}.csv`,csv(),'text/csv');
 $('b-in').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n;try{n=clean(JSON.parse(await f.text()))}catch(_){toast('这个文件不是猫猫记账的备份。');return}mergeIn(n)};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pull();if(!document.hidden&&today()!==shownDay){const o=shownDay.slice(0,7);if(em===o)em=today().slice(0,7);shownDay=today();if(month===o)month=shownDay.slice(0,7);if(hm===o)hm=shownDay.slice(0,7);if(view!=='set')render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){pull();if(partOf()!==partNow){dress();if(view==='home'&&!openRow)home()}}if(!document.hidden&&today()!==shownDay){const o=shownDay.slice(0,7);if(em===o)em=today().slice(0,7);shownDay=today();if(month===o)month=shownDay.slice(0,7);if(hm===o)hm=shownDay.slice(0,7);if(view!=='set')render()}});
 
 const alone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 if(!alone&&/iPhone|iPad/.test(navigator.userAgent))$('inst').hidden=false;
