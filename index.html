@@ -22,7 +22,7 @@
 <div id="e-state" aria-live="polite"></div>
 <form id="e-say"><label for="e-t">没拍到？按键盘麦克风说吃了什么</label><div class="two"><input id="e-t" autocomplete="off" maxlength="200" placeholder="炒粿条一盘，拉茶一杯"><button class="soft">估算</button></div></form>
 <div id="e-today"></div><div id="e-rep"></div><div id="e-month"></div>
-<p class="note">卡路里都是估算，照片看不到的油和糖会有误差。</p><button id="e-off" class="lnk" hidden>换密钥</button></section>
+<p class="note">份量看照片，常见食物的数值用马来西亚卫生部的，其他由 Gemini 估计。照片看不到的油和糖会有误差。</p><button id="e-off" class="lnk" hidden>换密钥</button></section>
 <section id="set" class="pg" hidden><h1>设置</h1><h2>颜色</h2><div class="seg" role="group" aria-label="颜色"><button data-look="time">跟着时间</button><button data-look="light">一直浅色</button><button data-look="dark">一直深色</button></div><h2>手机转横时</h2><div class="seg" role="group" aria-label="手机转横时"><button data-turn="fix">固定直的</button><button data-turn="free">跟着转</button></div><h2>音效</h2><div class="seg" role="group" aria-label="音效"><button data-snd="off">关</button><button data-snd="low">小声</button><button data-snd="on">正常</button></div><div class="seg" role="group" aria-label="猫的声音"><button data-cat="kit">奶猫</button><button data-cat="mid">小猫</button><button data-cat="big">大猫</button></div><p class="note">iPhone 开着静音时不会出声。</p><h2>按住猫爪说话</h2><div class="seg" role="group" aria-label="麦克风权限"><button data-mic="keep">打开后只问一次</button><button data-mic="ask">每次都问</button></div><p class="note">“只问一次”会让麦克风静音待命，10 分钟没用就关掉。待命时不会录音，可是 iPhone 上面可能有橙色点，正在放的歌可能会停，静音时也可能有音效。</p>
 <form id="s-form" novalidate>
 <h2>薪水</h2>
@@ -34,7 +34,7 @@
 <p class="note">填在这里的，付钱时不用再记一次。</p>
 <h2>每月想存多少</h2><input id="s-save" type="range" min="0" max="2000" step="50" aria-label="每月想存多少"><div id="s-out"></div>
 <h2>卡路里</h2><label for="s-kcal">每天参考数（可以不填）</label><input id="s-kcal" type="number" inputmode="numeric" placeholder="kcal">
-<label>记吃的，顺便算卡路里</label><div class="seg" role="group" aria-label="记吃的，顺便算卡路里"><button type="button" data-ac="on">开</button><button type="button" data-ac="off">关</button></div><p class="note">常见食物用卫生部的数值，其他由 Gemini 估计。你改过的数目会记住。</p>
+<label>记账时也自动算卡路里（没有照片，比较不准）</label><div class="seg" role="group" aria-label="记吃的，顺便算卡路里"><button type="button" data-ac="on">开</button><button type="button" data-ac="off">关</button></div>
 <p id="s-err" class="err" role="alert"></p><button class="main">保存设定</button></form>
 <h2>自动记和自动备份（GitHub）</h2>
 <div id="g-in"><p class="note">要先有一个 Private 的 GitHub repo，和只能进这个 repo 的 token。</p><form id="g-f" novalidate><label for="g-r">repo</label><input id="g-r" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="名字/maomao-inbox"><label for="g-k">token</label><input id="g-k" type="password" autocomplete="off"><p id="g-err" class="err" role="alert"></p><button id="g-ok" class="main">测试并连接</button></form></div>
