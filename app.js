@@ -519,7 +519,7 @@ const gh=(b,path,o={})=>fetch(GH+b.r+path,{cache:'no-store',...o,headers:{Author
 const IN=/reload|top[- ]?up|receiv|refund|cash ?back|credited|you earned|tambah nilai|terima|收到|充值|退款/i,OUT=/\bpaid\b|payment|transfer(red)?\b.*\bto\b|deducted|charged|bayar|toll|parking|付款|支付/i;
 async function tng(raw,t){ // 回：一笔 / null（不算花费）/ false（看不懂）
   const s=raw.replace(/\s+/g,' ').replace(/(new |current |available |wallet )?(balance|baki)[^.]{0,20}?(rm|myr)\s*[\d,.]+/ig,' '),m=s.match(/(?:rm|myr)\s*([\d,]+(?:\.\d{1,2})?)/i);
-  if(!m)return null;let a=parseFloat(m[1].replace(/,/g,'')),n='',c='',i=IN.test(s),o=OUT.test(s);
+  if(!m)return null;let a=parseFloat(m[1].replace(/,/g,'')),n='',c='',i=IN.test(s)||/\b(to|into) (you|your)\b(?! friend)/i.test(s),o=OUT.test(s)&&!/transferred (to|into) (you|your)\b|has been added/i.test(s);
   if(i&&!o)return null;
   if(i||!o){
     if(!key())return false;
