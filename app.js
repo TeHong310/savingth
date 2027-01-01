@@ -201,7 +201,7 @@ function plan(){
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
 function lookUI(){document.querySelectorAll('[data-look]').forEach(b=>b.tagName==='BUTTON'&&b.setAttribute('aria-pressed',b.dataset.look===(S.set.look||'time')))}
-function sndUI(){document.querySelectorAll('button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.snd===(S.set.snd||'on')));document.querySelectorAll('button[data-ac]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ac===(S.set.ac||'off')));document.querySelectorAll('button[data-turn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.turn===(S.set.turn||'fix')));document.querySelectorAll('button[data-mic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mic===(S.set.mic||'keep')));document.querySelectorAll('button[data-cat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cat===(S.set.cat||'mid')))}
+function sndUI(){document.querySelectorAll('button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.snd===(S.set.snd||'on')));document.querySelectorAll('button[data-kh]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.kh===(S.set.kh||'hi')));document.querySelectorAll('button[data-ac]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ac===(S.set.ac||'off')));document.querySelectorAll('button[data-turn]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.turn===(S.set.turn||'fix')));document.querySelectorAll('button[data-mic]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mic===(S.set.mic||'keep')));document.querySelectorAll('button[data-cat]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cat===(S.set.cat||'mid')))}
 function settings(){boxUI();bkUI();lookUI();sndUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
@@ -570,19 +570,22 @@ async function ask(parts,models=['gemini-flash-latest','gemini-flash-lite-latest
   const txt=(r.j.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
   try{return JSON.parse(txt.slice(txt.indexOf('{'),txt.lastIndexOf('}')+1))}catch(e){throw fail('这次看不懂结果，再试一次。')}
 }
+const CHECK=j=>'这是你第一次看这张照片的结果：'+JSON.stringify(j)+'。现在重新看一次照片，从左到右一样一样核对：有没有漏掉、有没有多算、个数对不对、每样的重量和大小合不合理、油和酱汁有没有算到。改好后回完整的结果，JSON 格式跟刚才一样。low 和 high 要合理反映照片看不清楚的部分。';
 async function estimate(parts){
-  const j=await ask(parts);
+  let j=await ask(parts);
+  if(parts.length>1&&j.food!==false&&Array.isArray(j.items)&&j.items.length){busy='再数一次，核对份量…';if(view==='eat')eat();
+    try{const c=await ask([parts[0],parts[1],{text:CHECK({name:j.name,items:j.items,low:j.low,high:j.high})}],undefined,25e3);if(c.food!==false&&Array.isArray(c.items)&&c.items.some(x=>+x?.kcal>0))j=c}catch(e){}} // 核对不到就用第一次的
   if(j.food===false){photo=null;throw fail('没看到食物，换一张清楚一点的照片。')}
   const ai=(Array.isArray(j.items)?j.items:[]).map(x=>({n:String(x?.name||'').slice(0,20),k:Math.round(+x?.kcal),c:+x?.count>0&&+x.count<100?+x.count:1,g:+x?.grams||0})).filter(x=>x.n&&x.k>=0&&x.k<1e4);
   // 认得的食物：数值用卫生部的，份量看照片（照片估的重量 ÷ 标准重量，只准在一半到两倍之间）
   const it=ai.map(x=>{const f=KCM.get(x.n.toLowerCase().trim());if(!f)return x;const w=+(/(\d+)g/.exec(f.g)||[])[1]||0,base=f.p*x.c,r=w&&x.g?Math.max(.5,Math.min(2,x.g/(w*x.c))):1;return{...x,k:Math.round(base*r),o:f.s==='K'}}),k=sum(it,x=>x.k),aiK=sum(ai,x=>x.k)||k;
   if(!k||k>1e4)throw fail('这次算不出来，再试一次。');
-  const sc=k/aiK,lo=Math.round(+j.low*sc),hi=Math.round(+j.high*sc),rd=n=>Math.round(n/10)*10,rg=lo>0&&hi>=k&&lo<=k&&hi>lo?`，大概 ${rd(Math.min(lo,k*.85))} 到 ${rd(Math.max(hi,k*1.2))}`:'';
-  return{n:String(j.name||it.map(x=>x.n).join('、')).slice(0,30),k,b:it.map(x=>`${x.n}${x.c>1?' ×'+x.c:''} ${x.k}${x.o?'（卫生部）':''}`).join('、')+rg};
+  const sc=k/aiK,rd=n=>Math.round(n/10)*10,lo=Math.round(+j.low*sc)||0,hi=Math.round(+j.high*sc)||0,L=rd(lo>0&&lo<k?Math.min(lo,k*.85):k*.85),H=rd(Math.min(k*1.5,Math.max(hi,k*1.2))),top=S.set.kh!=='mid';
+  return{n:String(j.name||it.map(x=>x.n).join('、')).slice(0,30),k:top?H:k,b:it.map(x=>`${x.n}${x.c>1?' ×'+x.c:''} ${x.k}${x.o?'（卫生部）':''}`).join('、')+(top?`。加起来约 ${k}，照最高 ${H} 记`:`，大概 ${L} 到 ${H}`)};
 }
 async function look(file){
   if(busy)return;eatErr='';busy='正在看你吃了什么…';eat();
-  try{if(file){photo=null;try{photo=await shrink(file)}catch(e){throw fail('这张照片打不开，换一张。')}}
+  try{if(file){photo=null;try{photo=await shrink(file,1800)}catch(e){throw fail('这张照片打不开，换一张。')}}
     const m=await estimate([{text:ASK()},{inline_data:{mime_type:'image/jpeg',data:photo}}]);photo=null;busy='';addMeal({...m,ph:1})}
   catch(e){eatErr=e.say||'出了点问题，再试一次。'}
   busy='';if(view==='eat')eat();
@@ -900,6 +903,7 @@ document.addEventListener('click',e=>{
   else if(D.snd){S.set.snd=D.snd;save();sndUI();wake();snd('meow')}
   else if(D.mic){S.set.mic=D.mic;if(D.mic==='ask')micOff();save();sndUI()}
   else if(D.turn){S.set.turn=D.turn;save();sndUI();turn()}
+  else if(D.kh){S.set.kh=D.kh;save();sndUI()}
   else if(D.ac){S.set.ac=D.ac;save();sndUI()}
   else if(D.look){S.set.look=D.look;save();dress();lookUI()}
   else if(D.an){aaN=+D.an;$('a-me').value=r2(full(aaX)/aaN).toFixed(2);$('a-err').textContent='';aaUI()}
