@@ -190,6 +190,7 @@ function report(ym){
   <ul class="rl">${cur?'':`<li><span>一共花了</span><b>${rm(tot)}</b></li>`}${!cur&&pv.length?`<li><span>比${mName(py)}</span><b>${Math.abs(tot-pt)<.01?'一样':(tot>pt?'多 ':'少 ')+rm(Math.abs(tot-pt))}</b></li>`:''}${big?`<li><span>最大一笔<small>${esc(big.n||cat(big.c)[1])}</small></span><b>${rm(big.a)}</b></li>`:''}${fav&&fav[1].length>2?`<li><span>最常去<small>${esc(fav[0])}，${fav[1].length} 次</small></span><b>${rm(sum(fav[1],x=>x))}</b></li>`:''}<li><span>没花钱的日子</span><b>${free} 天</b></li></ul>
   <h2>花最多的</h2><ul class="cats">${by.slice(0,3).map(x=>`<li><span>${ico(x.c)}${x.c[1]}</span><span class="track"><i style="width:${x.v/by[0].v*100}%;background:${x.c[2]}"></i></span><b>${rm(x.v)}</b></li>`).join('')}</ul>
   ${aim?`<p class="tip1">${up?`「${up.c[1]}」比${mName(py)}多了 ${rm(up.v-up.p)}。`:''}${cur?'接下来':'下个月'}「${aim.c[1]}」少花一成，大约多存 <b>${rm(aim.v*.1,0)}</b>。</p>`:''}${!cur&&inc?'<p class="note">存了多少，是照你填的到手薪水减掉固定开支和记录来算。没记到的花费不在里面。</p>':''}`;
+  if(!cur&&inc)snd(saved<0?'oh':hit?'win':'meow');
   $('rep').showModal();$('rep').scrollTop=0;if(!cur&&S.set.rep!==ym&&ym===lastYm()){S.set.rep=ym;save();render()}
 }
 $('r-x').onclick=()=>$('rep').close();
@@ -200,7 +201,8 @@ function plan(){
   $('s-out').innerHTML=inc?`<div><span>每月存</span><b>${rm(sv,0)}</b></div><div><span>每天能花</span><b>${rm(Math.max(0,free/30))}</b></div><div><span>一年存下</span><b>${rm(sv*12,0)}</b></div>`:'<p>先填到手薪水。</p>';
 }
 function lookUI(){document.querySelectorAll('[data-look]').forEach(b=>b.tagName==='BUTTON'&&b.setAttribute('aria-pressed',b.dataset.look===(S.set.look||'time')))}
-function settings(){boxUI();bkUI();lookUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
+function sndUI(){document.querySelectorAll('button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.snd===(S.set.snd||'on')))}
+function settings(){boxUI();bkUI();lookUI();sndUI();const s=S.set;$('s-gross').value=s.gross||'';$('s-lin').checked=s.lin!==false;$('s-inc').value=s.income||'';$('s-fix').value=s.fixed||'';$('s-save').max=Math.max(2000,s.income||0);$('s-save').value=s.save??1500;$('s-kcal').value=s.kcal||'';$('s-det').innerHTML='';plan();$('s-count').textContent=`手机里有 ${S.tx.length} 笔花费、${S.meals.length} 餐。`}
 const VIEWS={home,history,eat,stats,set:settings},TABS=['home','history','eat','stats'];
 function show(){document.querySelectorAll('main>section').forEach(e=>e.hidden=e.id!==view);document.querySelectorAll('nav [data-go]').forEach(e=>e.setAttribute('aria-current',e.dataset.go===view?'page':'false'))}
 function render(){show();VIEWS[view]()}
@@ -210,7 +212,7 @@ function go(v){settle?.();const a=TABS.indexOf(view),b=TABS.indexOf(v);view=v;$(
 let openRow=null;
 function closeRow(){if(!openRow)return;const li=openRow,b=li.querySelector('.row');openRow=null;b.style.transition='transform .18s';b.style.transform='';setTimeout(()=>li!==openRow&&li.querySelector('.acts')?.remove(),190)}
 function acts(li){if(li.querySelector('.acts'))return;const b=li.querySelector('.row'),d=document.createElement('div');d.className='acts';const k=b.dataset.edit?'tx':'meal',id=b.dataset.edit||b.dataset.meal;[...(k==='tx'?[['AA','aab']]:[]),['改','edit'],['删','del']].forEach(([t,c])=>{const x=document.createElement('button');x.textContent=t;x.className=c;x.onclick=e=>{e.stopPropagation();closeRow();const o=(k==='tx'?S.tx:S.meals).find(y=>y.id===id);if(!o)return;if(c==='del')kill(k,o);else if(c==='aab')openAA(o);else k==='tx'?openAdd(o):openMeal(o)};d.append(x)});li.prepend(d)}
-function kill(k,o){const f=k==='tx'?'tx':'meals';S[f]=S[f].filter(y=>y.id!==o.id);save();render();toast('删掉了',()=>{S[f].push(o);save();render()})}
+function kill(k,o){const f=k==='tx'?'tx':'meals';S[f]=S[f].filter(y=>y.id!==o.id);save();render();snd('pop');toast('删掉了',()=>{S[f].push(o);save();render()})}
 let settle=null;
 document.addEventListener('touchmove',()=>{},{passive:false}); // 固定留一个，浏览器才不会抢走横向滑动
 document.addEventListener('touchstart',e=>{
@@ -257,6 +259,30 @@ let toastEnd=0;
 function untoast(){const e=$('toast');clearTimeout(tt);if(e.hidden)return;e.classList.add('bye');tt=setTimeout(()=>{e.hidden=true;e.classList.remove('bye');e.style.transform=''},160)}
 $('toast').addEventListener('click',e=>{if(!e.target.closest('button'))untoast()});
 {let x=0,y=0;const t=$('toast');t.addEventListener('touchstart',e=>{x=e.touches[0].clientX;y=e.touches[0].clientY},{passive:true});t.addEventListener('touchmove',e=>{const a=e.touches[0].clientX-x,b=e.touches[0].clientY-y;if(e.cancelable)e.preventDefault();t.style.transform=`translate(${a}px,${Math.max(0,b)}px)`;if(Math.hypot(a,Math.max(0,b))>50)untoast()},{passive:false});t.addEventListener('touchend',()=>{if(!t.classList.contains('bye'))t.style.transform=''})}
+/* ---- 音效：全部即时合成，没有音频文件。跟随 iPhone 静音键，不打断正在放的歌 ---- */
+const SND={
+  note(c,o,t,f,d,v=.3,w='sine',to=f){const g=c.createGain(),x=c.createOscillator();x.type=w;x.frequency.setValueAtTime(f,t);if(to!==f)x.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+d);x.connect(g).connect(o);x.start(t);x.stop(t+d+.02)},
+  // 喵：一条会滑音的声带，加两个嘴形
+  cat(c,o,t,{a=520,b=760,z=400,d=.55,v=1.1,open=1}={}){const x=c.createOscillator(),m=c.createGain(),lf=c.createOscillator(),lg=c.createGain();x.type='sawtooth';x.frequency.setValueAtTime(a,t);x.frequency.linearRampToValueAtTime(b,t+d*.3);x.frequency.exponentialRampToValueAtTime(z,t+d);lf.frequency.value=7;lg.gain.value=9;lf.connect(lg).connect(x.frequency);m.gain.setValueAtTime(.0001,t);m.gain.linearRampToValueAtTime(v,t+d*.18);m.gain.setValueAtTime(v,t+d*.5);m.gain.exponentialRampToValueAtTime(.0001,t+d);
+    for(const[f0,f1,f2,q,g]of[[420,1050*open,520,5,1],[2300,1700,1000,7,.55]]){const f=c.createBiquadFilter(),k=c.createGain();f.type='bandpass';f.Q.value=q;f.frequency.setValueAtTime(f0,t);f.frequency.linearRampToValueAtTime(f1,t+d*.35);f.frequency.linearRampToValueAtTime(f2,t+d);k.gain.value=g;x.connect(f).connect(k).connect(m)}
+    m.connect(o);x.start(t);lf.start(t);x.stop(t+d+.02);lf.stop(t+d+.02)},
+  coin(c,o,t){SND.note(c,o,t,988,.11,.36,'triangle');SND.note(c,o,t+.075,1319,.42,.42,'triangle');SND.note(c,o,t+.075,2638,.25,.1)},
+  money(c,o,t){[784,988,1175,1568].forEach((f,i)=>SND.note(c,o,t+i*.07,f,.32,.34,'triangle'))},
+  pop(c,o,t){SND.note(c,o,t,620,.17,.7,'triangle',210)},
+  back(c,o,t){SND.note(c,o,t,320,.17,.6,'triangle',760)},
+  yum(c,o,t){SND.note(c,o,t,392,.12,.45,'triangle',523);SND.note(c,o,t+.12,523,.2,.45,'triangle',659)},
+  win(c,o,t){[523,659,784,1047].forEach((f,i)=>SND.note(c,o,t+i*.1,f,i===3?.55:.24,.34,'triangle'));SND.cat(c,o,t+.55,{a:600,b:880,z:620,d:.45,v:.95})},
+  meow(c,o,t){const k=.92+Math.random()*.2;SND.cat(c,o,t,{a:500*k,b:760*k,z:420*k,d:.5+Math.random()*.15})},
+  oh(c,o,t){SND.cat(c,o,t,{a:700,b:820,z:300,d:.9,v:1,open:.9})},
+  purr(c,o,t){const n=c.createBuffer(1,c.sampleRate*1.3,c.sampleRate),x=n.getChannelData(0);let l=0;for(let i=0;i<x.length;i++){l=l*.94+(Math.random()*2-1)*.06;const s=i/c.sampleRate;x[i]=l*5*Math.pow(Math.max(0,Math.sin(Math.PI*2*24*s)),2)*Math.sin(Math.PI*s/1.3)}const b=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();f.type='lowpass';f.frequency.value=1000;g.gain.value=.5;b.buffer=n;b.connect(f).connect(g).connect(o);b.start(t);SND.note(c,o,t,110,1.1,.05,'triangle')}
+};
+let AC=null,acG=null;const vol=()=>({off:0,low:.4,on:1})[S.set.snd||'on'];
+function wake(){ // 要在手指碰画面时才准出声
+  if(!vol()||rec)return;try{if(navigator.audioSession&&navigator.audioSession.type!=='ambient')navigator.audioSession.type='ambient';
+    if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();const k=AC.createDynamicsCompressor();acG=AC.createGain();acG.connect(k).connect(AC.destination)}if(AC.state!=='running')AC.resume().catch(()=>{})}catch(e){}
+}
+function snd(n){const v=vol();if(!v||rec||!AC)return;const go=()=>{try{acG.gain.value=v*.8;SND[n](AC,acG,AC.currentTime+.02)}catch(e){}};if(AC.state==='running')go();else{const t=Date.now();AC.resume().then(()=>{if(Date.now()-t<400)go()}).catch(()=>{})}}
+['touchend','click'].forEach(e=>document.addEventListener(e,wake,{capture:true,passive:true}));
 let tt,undoFn,petT,petN=0;
 function toast(m,u,l='撤销',more=0){$('toast').innerHTML=`<span>${esc(m)}</span>${u?`<button id="undo">${l}</button>`:''}`;undoFn=u;const e=$('toast');e.hidden=false;e.classList.remove('bye');e.style.transform='';clearTimeout(tt);const ms=more||(u?3500:Math.min(5000,1500+String(m).length*70));toastEnd=Date.now()+ms;tt=setTimeout(untoast,ms)}
 
@@ -294,7 +320,7 @@ function submit(){
   const was=budget();
   if(ed)S.tx=S.tx.map(y=>y.id===x.id?x:y);else S.tx.push(x);
   S.set.pay=pay;save();$('add').close();render();if(!storageOK)return;
-  const b=budget();
+  const b=budget();snd(b&&(b.poolLeft<0&&was.poolLeft>=0||b.left<0&&was.left>=0)?'oh':'coin');
   if(b&&b.poolLeft<0&&was.poolLeft>=0)toast(`这个月超支 ${rm(-b.poolLeft)}，开始用到存款了。`);
   else if(b&&b.left<0&&was.left>=0)toast(`今天超了 ${rm(-b.left)}。`);
   else toast(ed?'改好了':'记下了');
@@ -396,6 +422,7 @@ function addMany(a,from='',note=''){
   a.forEach((x,i)=>{const{old,ask:aq,...y}=x;if(aq&&!from)setTimeout(()=>{const z=S.tx.find(q=>q.id===y.id);if(z&&!document.querySelector('dialog[open]'))openAA(z)},60);y.id=Date.now().toString(36)+i+Math.random().toString(36).slice(2,7);y.t=(y.t||Date.now())+i;tagMeal(y);ids.push(y.id);S.tx.push(y)});
   if(sayFor)S.wait=S.wait.filter(w=>w.id!==sayFor.id);save();if($('say').open)$('say').close();render();if(!storageOK)return;
   const b=budget(),u=()=>{S.tx=joined?old:S.tx.filter(x=>!ids.includes(x.id));save();render()};
+  snd(b&&(b.poolLeft<0&&was.poolLeft>=0||b.left<0&&was.left>=0)?'oh':'coin');
   if(note){toast(note,u,'撤销',7000);return}
   toast(from+(b&&b.poolLeft<0&&was.poolLeft>=0?`这个月超支 ${rm(-b.poolLeft)}`:b&&b.left<0&&was.left>=0?`记下了，今天超了 ${rm(-b.left)}`:a.length>1?`记下了 ${a.length} 笔`:`记下了 ${a[0].n||cat(a[0].c)[1]} ${rm(a[0].a)}${a[0].aa?`，朋友还欠 ${rm(owe(a[0]))}`:''}`),u);
 }
@@ -433,7 +460,7 @@ function eat(){
   const ms=S.meals.filter(x=>x.d.slice(0,7)===em),days={};ms.slice().sort(byTime).forEach(x=>(days[x.d]??=[]).push(x));const ds=Object.entries(days),avg=ds.length?sum(ms,x=>x.k)/ds.length:0;
   $('e-month').innerHTML=S.meals.length?`<div class="gap"></div>${monthNav(em,'e').replace(/h1/g,'h2')}${avg?`${bars(S.meals,em,x=>x.k,'#f08a24',g||0,x=>Math.round(x).toLocaleString()+' kcal')}<p class="note">有记录的 ${ds.length} 天，平均每天 ${Math.round(avg).toLocaleString()} kcal。</p>`:'<p class="empty">这个月没有记录。</p>'}${ds.filter(x=>x[0]!==t).map(([d,l])=>`<section class="day"><h3><span>${dayName(d)}</span><span>${Math.round(sum(l,x=>x.k)).toLocaleString()} kcal</span></h3><ul class="list">${l.map(mealRow).join('')}</ul></section>`).join('')}`:'';
 }
-function addMeal(m){
+function addMeal(m){snd('yum');
   const x={id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),d:today(),t:Date.now(),n:m.n.slice(0,60),k:Math.round(m.k),b:(m.b||'').slice(0,300)};
   S.meals.push(x);save();if(view==='eat')eat();if(storageOK)toast(`记下了 ${x.n}，约 ${x.k} kcal`,()=>{S.meals=S.meals.filter(y=>y.id!==x.id);save();render()});
 }
@@ -505,12 +532,13 @@ async function toWav(blob){
   return{data:b64(new Uint8Array(v.buffer)),peak};
 }
 function talkUI(t,sub){$('talk').hidden=!t;if(t){$('t-h').textContent=t;$('t-s').textContent=sub||''}}
-function talkEnd(r){clearTimeout(r.max);r.stream?.getTracks().forEach(t=>t.stop());if(rec===r)rec=null;talkUI('')}
+function talkEnd(r){clearTimeout(r.max);r.stream?.getTracks().forEach(t=>t.stop());if(rec===r)rec=null;wake();talkUI('')}
 async function talkStart(){
   if(rec)return;
   if(!key()){go('eat');toast('先在这里开通一次，语音和拍照用同一个密钥。');return}
   if(!navigator.onLine||!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){openSay();toast(navigator.onLine?'这里用不到麦克风，改用键盘的麦克风说。':'没有网络，改用键盘的麦克风说。');return}
   const r=rec={held:true,at:new Date(),parts:[]};talkUI('准备中…','');$('talk').className='wait';
+  try{if(navigator.audioSession)navigator.audioSession.type='auto';await AC?.suspend()}catch(e){}
   try{r.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}
   catch(e){talkEnd(r);openSay();toast('没有麦克风权限。到 iPhone 设置允许，或用键盘的麦克风说。');return}
   if(rec!==r){r.stream.getTracks().forEach(t=>t.stop());return}
@@ -647,7 +675,7 @@ function oweCard(){
   `<div class="owes"><h2>朋友还欠你 <b>${rm(tot)}</b></h2>${l.map(x=>{const d=Math.round((parse(today())-parse(x.d))/864e5);return`<button data-owe="${esc(x.id)}">${ico(cat(x.c))}<span><b>${esc(x.n||cat(x.c)[1])}</b><small>${dayName(x.d)}${x.aa.w?'，'+esc(x.aa.w):''}${d>=7&&!x.aa.r?`。已经 ${d} 天了，提醒一下？`:''}</small></span><strong>${rm(owe(x))}</strong></button>`}).join('')}</div>`};
 }
 function setTx(id,f,msg){const old=S.tx,oi=S.inc;S.tx=S.tx.map(x=>x.id===id?f(x):x);return m=>{save();render();toast(m||msg,()=>{S.tx=old;S.inc=oi;save();render()})}}
-function gotBack(x,a){const g=Math.min(a,owe(x)),left=r2(owe(x)-g);setTx(x.id,y=>({...y,aa:{...y.aa,g:r2((y.aa.g||0)+g),...(left<.005?{z:1}:{})}}))(left<.005?`${x.n||'这笔'}全部还完了`:`收到 ${rm(g)}，还欠 ${rm(left)}`);return g}
+function gotBack(x,a){snd('money');const g=Math.min(a,owe(x)),left=r2(owe(x)-g);setTx(x.id,y=>({...y,aa:{...y.aa,g:r2((y.aa.g||0)+g),...(left<.005?{z:1}:{})}}))(left<.005?`${x.n||'这笔'}全部还完了`:`收到 ${rm(g)}，还欠 ${rm(left)}`);return g}
 let aaX=null,aaN=2;
 function openAA(x){aaX=x;aaN=x.aa?.n||2;$('a-h').textContent='AA '+(x.n||cat(x.c)[1]);$('a-f').textContent=rm(full(x));$('a-me').value=(x.aa?x.a:r2(full(x)/aaN)).toFixed(2);$('a-w').value=x.aa?.w||'';$('a-no').hidden=!x.aa;$('a-err').textContent='';aaUI();$('aa').showModal();$('a-x').focus()}
 function aaUI(){$('a-n').innerHTML=[2,3,4,5,6,7,8,9,10].map(n=>`<button type="button" data-an="${n}" aria-pressed="${n===aaN}">${n} 人</button>`).join('');const f=full(aaX),me=parseFloat($('a-me').value.replace(',','.'))||0,o=r2(f-me-(aaX.aa?.g||0));$('a-out').textContent=o>0?`算你花 ${rm(me)}，朋友还欠你 ${rm(o)}`:''}
@@ -752,6 +780,7 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const D=b.dataset;
   if(D.go)go(D.go);
   else if(D.rep)report(D.rep);
+  else if(D.snd){S.set.snd=D.snd;save();sndUI();wake();snd('meow')}
   else if(D.look){S.set.look=D.look;save();dress();lookUI()}
   else if(D.an){aaN=+D.an;$('a-me').value=r2(full(aaX)/aaN).toFixed(2);$('a-err').textContent='';aaUI()}
   else if(D.oa)$('o-a').value=(+D.oa).toFixed(2);
@@ -770,17 +799,17 @@ document.addEventListener('click',e=>{
   else if(D.again){const x=S.meals.find(y=>y.id===D.again);if(x)addMeal({n:x.n,k:x.k,b:x.b})}
   else if(D.x){const k=Math.round(mk*+D.x);$('m-k').value=k}
   else if(D.of){const{c,n,a,p}=often[+D.of];addMany([{d:today(),c,n,a,p}])}
-  else if(b.id==='cat'){const w=['喵～','呼噜呼噜','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
+  else if(b.id==='cat'){const w=['喵～','呼噜呼噜','再摸一下'];b.lastChild.textContent=w[petN++%3];b.classList.remove('pet');void b.offsetWidth;b.classList.add('pet');snd(petN%3===2?'purr':'meow');clearTimeout(petT);petT=setTimeout(()=>b.classList.remove('pet'),1500)}
   else if(b.id==='cover'){const x=budget(),a={...S.set.adj},t=today();a[t]=r2((a[t]||0)-x.left);S.set.adj=a;save();render();toast(`${rm(-x.left)} 从存款出`)}
   else if(b.id==='uncover'){const a={...S.set.adj};delete a[today()];S.set.adj=a;save();render()}
   else if(D.nowait){const w=S.wait.find(x=>x.id===D.nowait);S.wait=S.wait.filter(x=>x!==w);save();render();toast('拿掉了',()=>{S.wait.push(w);save();render()})}
   else if(D.wait){const w=S.wait.find(x=>x.id===D.wait);if(w)openSay(w)}
   else if(D.copy){const v=$(D.copy).textContent;navigator.clipboard.writeText(v).then(()=>toast('复制了'),()=>toast('复制不到，长按文字来复制。'))}
-  else if(b.id==='undo'){$('toast').hidden=true;undoFn?.()}
+  else if(b.id==='undo'){snd('back');$('toast').hidden=true;undoFn?.()}
 });
 $('y-del').onclick=()=>{S.wait=S.wait.filter(w=>w.id!==sayFor.id);save();$('say').close();render()};$('y-x').onclick=()=>$('say').close();$('y-t').oninput=hear;$('y-man').onclick=()=>manual();$('y-fix').onclick=()=>manual(heard[0]);$('y-f').onsubmit=e=>{e.preventDefault();if(heard.length)addMany(heard)};$('y-t').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();if(heard.length)addMany(heard)}};$('f-x').onclick=()=>$('add').close();
 $('f').onsubmit=e=>{e.preventDefault();submit()};
-$('f-del').onclick=()=>{const x=ed;S.tx=S.tx.filter(y=>y.id!==x.id);save();$('add').close();render();toast('删掉了',()=>{S.tx.push(x);save();render()})};
+$('f-del').onclick=()=>{const x=ed;S.tx=S.tx.filter(y=>y.id!==x.id);save();$('add').close();render();snd('pop');toast('删掉了',()=>{S.tx.push(x);save();render()})};
 $('f-a').oninput=()=>{$('f-err').textContent='';after()};
 $('f-n').oninput=sugg;
 $('f-tm').onchange=()=>{dirtyTime=true};
@@ -812,5 +841,5 @@ if('serviceWorker'in navigator&&location.protocol!=='file:'){
   sw.register('sw.js',{updateViaCache:'none'}).then(r=>{const look=()=>{if(!document.hidden)r?.update().catch(()=>{})};document.addEventListener('visibilitychange',look);setInterval(look,60000)}).catch(()=>{});
   try{if(sessionStorage.getItem('meow-new')){sessionStorage.removeItem('meow-new');toast('已经更新到新版')}}catch(e){}
 }
-if(location.hostname==='127.0.0.1')window.__t={paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
+if(location.hostname==='127.0.0.1')window.__t={SND,ac:()=>AC&&AC.state,paidBack,inc:()=>S.inc,bank,backup,getBack,report,listen,readBill,tng,takeHome,budget,catSVG};
 }
